@@ -35,7 +35,7 @@ import { displayNumber } from "../../logic/units";
 import { markLift, overrideAttempt, overrideEntryId, setLiftingGroup } from "../../actions/liftingActions";
 
 import { Entry, Flight, Language, Lift, Sport } from "../../types/dataTypes";
-import { getLiftsForSport } from "../../logic/sport";
+import { getLiftsForSport, getMeetLifts } from "../../logic/sport";
 import { GlobalState, LiftingState } from "../../types/stateTypes";
 
 import styles from "./LiftingFooter.module.scss";
@@ -56,6 +56,8 @@ interface StateProps {
   platformsOnDays: ReadonlyArray<number>;
   allow4thAttempts: boolean;
   sport: Sport;
+  // The lifts the meet contests, in lifting order.
+  meetLifts: ReadonlyArray<Lift>;
   language: Language;
 }
 
@@ -320,11 +322,15 @@ class LiftingFooter extends React.Component<Props> {
       );
     }
 
-    const liftOptions = getLiftsForSport(this.props.sport).map((lift) => (
-      <option key={lift} value={lift}>
-        {this.getLiftOptionLabel(lift)}
-      </option>
-    ));
+    // The meet's lifts, keeping the current one selectable even if no event uses it.
+    const currentLift = this.props.lifting.lift;
+    const liftOptions = getLiftsForSport(this.props.sport)
+      .filter((lift) => this.props.meetLifts.includes(lift) || lift === currentLift)
+      .map((lift) => (
+        <option key={lift} value={lift}>
+          {this.getLiftOptionLabel(lift)}
+        </option>
+      ));
 
     const flightOptions = [];
     const flightTemplate = getString("lifting.footer-flight-template", language);
@@ -451,6 +457,7 @@ const mapStateToProps = (state: GlobalState) => {
     platformsOnDays: state.meet.platformsOnDays,
     allow4thAttempts: state.meet.allow4thAttempts,
     sport: state.meet.sport,
+    meetLifts: getMeetLifts(state.meet, state.registration.entries),
     lifting: state.lifting,
     language: state.language,
   };

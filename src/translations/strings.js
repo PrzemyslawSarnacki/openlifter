@@ -390,6 +390,11 @@ strings = strings.concat([
   { id: "import.column-dipsOpener", defaultMessage: "DipsOpener" },
 ]);
 
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "results.osl-submit-fork", defaultMessage: "Fork" },
+]);
+
 /* eslint-enable */
 
 exports.strings = strings;

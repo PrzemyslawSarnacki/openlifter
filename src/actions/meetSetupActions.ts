@@ -18,6 +18,7 @@
 
 import {
   SetSportAction,
+  SetMeetEventsAction,
   SetMeetNameAction,
   SetFormulaAction,
   SetFederationAction,
@@ -31,7 +32,7 @@ import {
   SetPlateConfigAction,
   UpdateMeetAction,
 } from "../types/actionTypes";
-import { Formula, Lift, Sex, Sport } from "../types/dataTypes";
+import { Event, Formula, Lift, Sex, Sport } from "../types/dataTypes";
 import { MeetState } from "../types/stateTypes";
 
 // Switches the meet between sports, resetting the rules to the sport's defaults.
@@ -39,6 +40,16 @@ export const setSport = (sport: Sport): SetSportAction => {
   return {
     type: "SET_SPORT",
     sport,
+  };
+};
+
+// Sets the events the meet holds. The sport lets other reducers work out
+// which lifts remain in use.
+export const setMeetEvents = (sport: Sport, events: ReadonlyArray<Event>): SetMeetEventsAction => {
+  return {
+    type: "SET_MEET_EVENTS",
+    sport,
+    events,
   };
 };
 

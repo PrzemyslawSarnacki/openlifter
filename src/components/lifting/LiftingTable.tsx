@@ -33,7 +33,14 @@ import {
   liftToAttemptFieldName,
   liftToStatusFieldName,
 } from "../../logic/entry";
-import { ALL_LIFTS, attemptKg, getFullEventForSport, getLiftsForSport, isAttemptDeclared } from "../../logic/sport";
+import {
+  ALL_LIFTS,
+  attemptKg,
+  getFullEventForSport,
+  getLiftsForSport,
+  getMeetLifts,
+  isAttemptDeclared,
+} from "../../logic/sport";
 
 import { getProjectedResults, getFinalResults } from "../../logic/divisionPlace";
 import { kg2lbs, displayNumber, displayWeight, displayPoints, displayPlaceOrdinal } from "../../logic/units";
@@ -519,8 +526,11 @@ class LiftingTable extends React.Component<Props> {
     // Select lift columns based off the current lift:
     // best results of finished lifts, attempts of the current lift,
     // then openers of the lifts still to come.
-    const lifts = getLiftsForSport(this.props.meet.sport);
     const currentLift = this.props.lifting.lift;
+    const meetLifts = getMeetLifts(this.props.meet, this.props.registration.entries);
+    const lifts = getLiftsForSport(this.props.meet.sport).filter(
+      (lift) => meetLifts.includes(lift) || lift === currentLift,
+    );
     const currentIndex = lifts.indexOf(currentLift);
     for (let i = 0; i < currentIndex; i++) {
       columns.push(bestColumn(lifts[i]));

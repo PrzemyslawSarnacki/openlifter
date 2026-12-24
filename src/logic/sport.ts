@@ -88,6 +88,35 @@ export const getLiftsInEvent = (event: Event): Array<Lift> => {
   return event.split("") as Array<Lift>;
 };
 
+// The events a meet holds, in display order. A meet without a list holds
+// every event of its sport.
+export const getMeetEvents = (meet: MeetState): ReadonlyArray<Event> => {
+  const events = getEventsForSport(meet.sport).filter((event) => meet.meetEvents.includes(event));
+  return events.length > 0 ? events : getEventsForSport(meet.sport);
+};
+
+// The event a newly registered lifter starts in.
+export const getDefaultEvent = (meet: MeetState): Event => {
+  return getMeetEvents(meet)[0] ?? getFullEventForSport(meet.sport);
+};
+
+// The lifts of a sport contested in any of the events, in lifting order.
+export const getLiftsOfEvents = (sport: Sport, events: ReadonlyArray<Event>): Array<Lift> => {
+  return getLiftsForSport(sport).filter((lift) => events.some((event) => event.includes(lift)));
+};
+
+// The lifts the meet contests, in lifting order: those of its events, plus any
+// lift of an event a lifter was registered in anyway. Powerlifting meets
+// always show every lift, as they always have.
+export const getMeetLifts = (
+  meet: MeetState,
+  entries: ReadonlyArray<{ events: ReadonlyArray<Event> }> = [],
+): Array<Lift> => {
+  if (meet.sport === "powerlifting") return [...getLiftsForSport(meet.sport)];
+  const events = [...getMeetEvents(meet), ...entries.flatMap((entry) => entry.events)];
+  return getLiftsOfEvents(meet.sport, events);
+};
+
 // Whether an event belongs to the given sport.
 export const isEventInSport = (event: Event, sport: Sport): boolean => {
   return getEventsForSport(sport).includes(event);
@@ -169,12 +198,14 @@ export const getSportDefaults = (sport: Sport): Partial<MeetState> => {
     case "powerlifting":
       return {
         sport,
+        meetEvents: [],
         formula: "Wilks",
         ageCoefficients: "FosterMcCulloch",
       };
     case "streetlifting":
       return {
         sport,
+        meetEvents: ["MPIS"],
         formula: "RIS 2026",
         ageCoefficients: "None",
         // OpenStreetlifting's standard classes.

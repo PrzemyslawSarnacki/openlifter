@@ -32,6 +32,7 @@ const emptyStatus = (): Array<0> => [0, 0, 0, 0, 0];
 
 const meetDefaults: Partial<MeetState> = {
   sport: "powerlifting",
+  meetEvents: [],
   muscleupBeltWeightKg: 0,
   pullupBeltWeightKg: 0,
   dipsBeltWeightKg: 0,

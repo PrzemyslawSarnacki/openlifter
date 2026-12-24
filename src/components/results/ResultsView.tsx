@@ -40,7 +40,8 @@ import { liftingPresentOnPlatform, getWhetherPlatformsHaveLifted } from "../../l
 import { getString } from "../../logic/strings";
 import { exportAsOplCsv } from "../../logic/export/oplcsv";
 import { exportAsUSAPLCsv } from "../../logic/export/usapl";
-import { exportAsOpenStreetlifting } from "../../logic/export/openstreetlifting";
+import { makeOpenStreetliftingZip } from "../../logic/export/openstreetlifting";
+import OpenStreetliftingModal, { OpenStreetliftingExportSummary } from "./OpenStreetliftingModal";
 
 import { Entry, Language } from "../../types/dataTypes";
 import { GlobalState } from "../../types/stateTypes";
@@ -82,8 +83,8 @@ interface InternalState {
   // Controls the ErrorModal popup. Shown when error !== "".
   error: string;
 
-  // Warnings from the last export, shown in a popup when non-empty.
-  exportWarnings: string;
+  // The last OpenStreetlifting export, shown with how to submit it.
+  oslExport: OpenStreetliftingExportSummary | null;
 }
 
 // FIXME: Unfortunate use of globals :/ I don't have a better idea.
@@ -110,7 +111,7 @@ class ResultsView extends React.Component<Props, InternalState> {
       day: 0, // Meaning "all". Flow complained about mixing numbers and strings.
       by: "Division",
       error: "",
-      exportWarnings: "",
+      oslExport: null,
     };
   }
 
@@ -174,15 +175,24 @@ class ResultsView extends React.Component<Props, InternalState> {
   };
 
   handleExportAsOpenStreetliftingClick = () => {
-    // OpenStreetlifting stores each competition as a folder holding exactly
-    // these two files, so they keep their archive names.
-    const { competitionToml, entriesCsv, warnings } = exportAsOpenStreetlifting(this.props.global);
-    saveAs(new Blob([competitionToml], { type: "application/toml;charset=utf-8" }), "competition.toml");
-    saveAs(new Blob([entriesCsv], { type: "text/csv;charset=utf-8" }), "entries.csv");
+    // One ZIP holds every competition of the meet in the archive's folder
+    // layout, since a browser download can't create folders itself.
+    const { zip, fileName, exports } = makeOpenStreetliftingZip(this.props.global);
+    saveAs(new Blob([zip], { type: "application/zip" }), fileName);
 
-    if (warnings.length > 0) {
-      this.setState({ exportWarnings: warnings.map((w) => "• " + w).join("\n") });
+    const warnings: Array<string> = [];
+    for (const e of exports) {
+      const prefix = exports.length > 1 ? e.oslEvent + ": " : "";
+      warnings.push(...e.warnings.map((w) => prefix + w));
     }
+    this.setState({
+      oslExport: {
+        meetName: this.props.global.meet.name,
+        fileName,
+        folders: exports.map((e) => e.folder),
+        warnings,
+      },
+    });
   };
 
   handleExportPlatformClick = (day: number, platform: number) => {
@@ -395,11 +405,10 @@ class ResultsView extends React.Component<Props, InternalState> {
           show={this.state.error !== ""}
           close={this.closeErrorModal}
         />
-        <ErrorModal
-          error={this.state.exportWarnings}
-          title={getString("results.export-warnings-title", language)}
-          show={this.state.exportWarnings !== ""}
-          close={() => this.setState({ exportWarnings: "" })}
+        <OpenStreetliftingModal
+          summary={this.state.oslExport}
+          language={language}
+          close={() => this.setState({ oslExport: null })}
         />
 
         <CardDeck>

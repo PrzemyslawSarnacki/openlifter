@@ -22,7 +22,8 @@
 import { Entry, LiftStatus } from "../types/dataTypes";
 import { MeetState } from "../types/stateTypes";
 import meetReducer from "../reducers/meetReducer";
-import { setSport, setMeetName } from "../actions/meetSetupActions";
+import { setSport, setMeetName, setMeetEvents } from "../actions/meetSetupActions";
+import liftingReducer from "../reducers/liftingReducer";
 import {
   getFinalEventTotalKg,
   getFinalTotalKg,
@@ -31,7 +32,15 @@ import {
   hasFinalTotal,
   newDefaultEntry,
 } from "./entry";
-import { BODYWEIGHT_ATTEMPT_KG, toStoredAttemptKg, attemptKg, getLiftsInEvent } from "./sport";
+import {
+  BODYWEIGHT_ATTEMPT_KG,
+  toStoredAttemptKg,
+  attemptKg,
+  getDefaultEvent,
+  getLiftsInEvent,
+  getMeetEvents,
+  getMeetLifts,
+} from "./sport";
 import { getFinalResults } from "./divisionPlace";
 import { getLiftingOrder } from "./liftingOrder";
 import { migrateState } from "./migrate";
@@ -145,6 +154,44 @@ describe("streetlifting events", () => {
   });
 });
 
+describe("meet events", () => {
+  it("default to MPDS for a new streetlifting meet", () => {
+    const meet = streetMeet();
+    expect(getMeetEvents(meet)).toEqual(["MPIS"]);
+    expect(getDefaultEvent(meet)).toEqual("MPIS");
+    expect(getMeetLifts(meet)).toEqual(["M", "P", "I", "S"]);
+  });
+
+  it("limit the lifts to those of the meet's events, in lifting order", () => {
+    const pd = meetReducer(streetMeet(), setMeetEvents("streetlifting", ["PI"]));
+    expect(getDefaultEvent(pd)).toEqual("PI");
+    expect(getMeetLifts(pd)).toEqual(["P", "I"]);
+
+    // Kept in display order, whatever order they were chosen in.
+    const several = meetReducer(streetMeet(), setMeetEvents("streetlifting", ["S", "M", "PI"]));
+    expect(getMeetEvents(several)).toEqual(["PI", "M", "S"]);
+    expect(getMeetLifts(several)).toEqual(["M", "P", "I", "S"]);
+  });
+
+  it("still show the lifts of lifters registered in another event", () => {
+    const pd = meetReducer(streetMeet(), setMeetEvents("streetlifting", ["PI"]));
+    expect(getMeetLifts(pd, [{ events: ["MPIS"] }])).toEqual(["M", "P", "I", "S"]);
+  });
+
+  it("leave powerlifting meets showing every lift", () => {
+    const meet = meetReducer(undefined, setMeetName("Power Meet"));
+    expect(getMeetEvents(meet)).toEqual(["SBD", "BD", "SB", "SD", "S", "B", "D"]);
+    expect(getMeetLifts(meet, [{ events: ["B"] }])).toEqual(["S", "B", "D"]);
+  });
+
+  it("move the lifting page off a lift the meet no longer holds", () => {
+    const lifting = liftingReducer(undefined, setSport("streetlifting"));
+    expect(lifting.lift).toEqual("M");
+    expect(liftingReducer(lifting, setMeetEvents("streetlifting", ["PI"])).lift).toEqual("P");
+    expect(liftingReducer(lifting, setMeetEvents("streetlifting", ["MPIS", "PI"]))).toBe(lifting);
+  });
+});
+
 describe("streetlifting placing", () => {
   it("places by total, then by bodyweight", () => {
     const meet = streetMeet();
@@ -211,6 +258,7 @@ describe("migrateState", () => {
 
     const migrated = migrateState({ meet, registration: { nextEntryId: 1, entries: [entry], lookup: { 0: 0 } } });
     expect(migrated.meet?.sport).toEqual("powerlifting");
+    expect(migrated.meet?.meetEvents).toEqual([]);
     expect(migrated.meet?.dipsBeltWeightKg).toEqual(0);
     expect(migrated.meet?.name).toEqual("Old Meet");
     const e = migrated.registration?.entries[0];

@@ -44,6 +44,8 @@ import { assertFlight, assertString } from "../../types/utils";
 
 interface OwnProps {
   id: number;
+  // The lifts with columns in the table, so every row matches the header.
+  lifts: ReadonlyArray<Lift>;
   inLiftingPage?: boolean;
 }
 
@@ -190,7 +192,7 @@ class LifterRow extends React.Component<Props> {
           />
         </td>
 
-        {getWeighinsColumns(this.props.meet.sport).map((column) => {
+        {getWeighinsColumns(this.props.meet.sport, this.props.lifts).map((column) => {
           const lift = column.lift;
           const key = column.kind + lift;
           const liftIsContested = hasLift(lift);

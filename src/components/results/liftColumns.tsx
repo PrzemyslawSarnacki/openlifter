@@ -21,11 +21,11 @@
 import React from "react";
 
 import { getBest5LiftKg, liftToStatusFieldName } from "../../logic/entry";
-import { getLiftsForSport } from "../../logic/sport";
+import { getLiftsForSport, getLiftsInEvent } from "../../logic/sport";
 import { getString, localizeLift } from "../../logic/strings";
 import { kg2lbs, displayWeight } from "../../logic/units";
 
-import { Entry, Language, Lift, Sport } from "../../types/dataTypes";
+import { Entry, Event, Language, Lift, Sport } from "../../types/dataTypes";
 
 const liftHeader = (lift: Lift, language: Language): string => {
   switch (lift) {
@@ -40,15 +40,28 @@ const liftHeader = (lift: Lift, language: Language): string => {
   }
 };
 
-// Header cells for the best result of each lift of the sport.
-export const renderLiftHeaders = (sport: Sport, language: Language): Array<JSX.Element> => {
-  return getLiftsForSport(sport).map((lift) => <th key={lift}>{liftHeader(lift, language)}</th>);
+// The lifts with a column in a results table for the event. Streetlifting
+// tables show only the event's lifts, so a PD table has Pull-up and Dips;
+// powerlifting tables keep showing all three lifts, as they always have.
+const getResultLifts = (sport: Sport, event: Event): ReadonlyArray<Lift> => {
+  return sport === "powerlifting" ? getLiftsForSport(sport) : getLiftsInEvent(event);
+};
+
+// Header cells for the best result of each lift of the event.
+export const renderLiftHeaders = (sport: Sport, event: Event, language: Language): Array<JSX.Element> => {
+  return getResultLifts(sport, event).map((lift) => <th key={lift}>{liftHeader(lift, language)}</th>);
 };
 
 // Cells for the best result of each lift, including 4th attempts.
 // A cell is empty unless the lift was made, which may be at bodyweight (0).
-export const renderLiftCells = (entry: Entry, sport: Sport, inKg: boolean, language: Language): Array<JSX.Element> => {
-  return getLiftsForSport(sport).map((lift) => {
+export const renderLiftCells = (
+  entry: Entry,
+  sport: Sport,
+  event: Event,
+  inKg: boolean,
+  language: Language,
+): Array<JSX.Element> => {
+  return getResultLifts(sport, event).map((lift) => {
     const anyGoodLift = entry[liftToStatusFieldName(lift)].includes(1);
     const bestKg = getBest5LiftKg(entry, lift);
     const best = inKg ? bestKg : kg2lbs(bestKg);

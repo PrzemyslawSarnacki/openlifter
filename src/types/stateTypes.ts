@@ -21,7 +21,7 @@
 // Because the Redux store is immutable, all types are internally prefixed
 // with the "readonly " covariant type, which makes them immutable.
 
-import { Entry, Flight, Formula, Language, Lift, Plate, AgeCoefficients, Sport } from "./dataTypes";
+import { Entry, Event, Flight, Formula, Language, Lift, Plate, AgeCoefficients, Sport } from "./dataTypes";
 
 export type VersionsState = {
   readonly stateVersion: string;
@@ -31,6 +31,9 @@ export type VersionsState = {
 export type MeetState = {
   // Sanction Information.
   readonly sport: Sport;
+  // The events this meet holds, like ["MPIS", "PI"]. Empty means every
+  // event of the sport, which is how powerlifting meets are run.
+  readonly meetEvents: ReadonlyArray<Event>;
   readonly name: string;
   readonly country: string;
   readonly state: string;

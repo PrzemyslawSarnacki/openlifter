@@ -40,14 +40,21 @@ import BarAndCollarsWeightKg from "./BarAndCollarsWeightKg";
 import Plates from "./Plates";
 import YesNoButton from "../common/YesNoButton";
 
-import { getString, localizeFormula, localizeSport } from "../../logic/strings";
-import { getFormulasForSport, getLiftsForSport } from "../../logic/sport";
-import { updateMeet, setInKg, setSport } from "../../actions/meetSetupActions";
+import { getString, localizeEvent, localizeFormula, localizeSport } from "../../logic/strings";
+import {
+  getEventsForSport,
+  getFormulasForSport,
+  getFullEventForSport,
+  getMeetEvents,
+  getMeetLifts,
+  isRisFormula,
+} from "../../logic/sport";
+import { updateMeet, setInKg, setMeetEvents, setSport } from "../../actions/meetSetupActions";
 
 import { GlobalState, MeetState } from "../../types/stateTypes";
 import { Dispatch } from "redux";
 import { assertString, assertFormula, assertAgeCoefficients, assertSport } from "../../types/utils";
-import { Language, Sport, Validation } from "../../types/dataTypes";
+import { Event, Language, Sport, Validation } from "../../types/dataTypes";
 
 interface StateProps {
   meet: MeetState;
@@ -56,6 +63,7 @@ interface StateProps {
 
 interface DispatchProps {
   setSport: (sport: Sport) => void;
+  setMeetEvents: (sport: Sport, events: ReadonlyArray<Event>) => void;
   setMeetName: (name: string) => void;
   setCountry: (country: string) => void;
   setState: (state: string) => void;
@@ -95,6 +103,46 @@ class MeetSetup extends React.Component<Props, InternalState> {
     return "success";
   };
 
+  // Checkboxes for the events a streetlifting meet holds, like MPDS or PD.
+  renderEventsPicker = () => {
+    const meet = this.props.meet;
+    const language = this.props.language;
+    const chosen = getMeetEvents(meet);
+
+    const toggle = (event: Event) => {
+      const next = chosen.includes(event) ? chosen.filter((e) => e !== event) : [...chosen, event];
+      // A meet holds at least one event.
+      if (next.length > 0) this.props.setMeetEvents(meet.sport, next);
+    };
+
+    return (
+      <FormGroup>
+        <Form.Label>
+          <FormattedMessage id="meet-setup.events" defaultMessage="Events at this meet" />
+        </Form.Label>
+        <div>
+          {getEventsForSport(meet.sport).map((event) => (
+            <Form.Check
+              inline
+              key={event}
+              id={"meet-event-" + event}
+              type="checkbox"
+              label={localizeEvent(event, language)}
+              checked={chosen.includes(event)}
+              onChange={() => toggle(event)}
+            />
+          ))}
+        </div>
+        <Form.Text className="text-muted">
+          <FormattedMessage
+            id="meet-setup.events-help"
+            defaultMessage="New lifters start in the first event checked. Lifts outside these events are hidden."
+          />
+        </Form.Text>
+      </FormGroup>
+    );
+  };
+
   render() {
     // This is used as a key to force unit-dependent components to re-initialize state.
     const inKg = String(this.props.meet.inKg);
@@ -115,6 +163,9 @@ class MeetSetup extends React.Component<Props, InternalState> {
     const stringTotalRounding = getString("meet-setup.label-round-attempts-in-total", language);
     const sport = this.props.meet.sport;
     const isPowerlifting = sport === "powerlifting";
+    const risSkipsSomeEvents =
+      isRisFormula(this.props.meet.formula) &&
+      getMeetEvents(this.props.meet).some((event) => event !== getFullEventForSport(sport));
     const stringNone = getString("age-coefficients.none", language);
     const stringFosterMcCulloch = getString("age-coefficients.foster-mcculloch", language);
     const stringNo = getString("common.response-no", language);
@@ -153,6 +204,7 @@ class MeetSetup extends React.Component<Props, InternalState> {
                     <option value="streetlifting">{localizeSport("streetlifting", language)}</option>
                   </FormControl>
                 </FormGroup>
+                {!isPowerlifting && this.renderEventsPicker()}
                 <ValidatedInput
                   label={stringMeetName}
                   placeholder={stringMeetName}
@@ -211,6 +263,14 @@ class MeetSetup extends React.Component<Props, InternalState> {
                 <WeightClassesSelect sex="M" label={stringMensClasses} key={this.state.ticker + "-M"} />
                 <WeightClassesSelect sex="F" label={stringWomensClasses} key={this.state.ticker + "-F"} />
                 <WeightClassesSelect sex="Mx" label={stringMxClasses} key={this.state.ticker + "-Mx"} />
+                {!isPowerlifting && (
+                  <Form.Text className="text-muted" style={{ marginTop: "-10px", marginBottom: "16px" }}>
+                    <FormattedMessage
+                      id="meet-setup.weight-classes-help"
+                      defaultMessage="Type each class's limit and press Enter, like -75 or 75; several at once work too, like -75 -85 +85. Lifters above the last limit form the open class (+85). Remove every class to run one open category without weight classes."
+                    />
+                  </Form.Text>
+                )}
 
                 <FormGroup key={this.state.ticker + "-formula"}>
                   <Form.Label>
@@ -228,6 +288,15 @@ class MeetSetup extends React.Component<Props, InternalState> {
                       </option>
                     ))}
                   </FormControl>
+                  {risSkipsSomeEvents && (
+                    <Form.Text className="text-muted">
+                      <FormattedMessage
+                        id="meet-setup.ris-full-event-only"
+                        defaultMessage="RIS only scores lifters doing all four lifts ({event}). Lifters in other events get no points and are ranked by total."
+                        values={{ event: localizeEvent(getFullEventForSport(sport), language) }}
+                      />
+                    </Form.Text>
+                  )}
                 </FormGroup>
 
                 <FormGroup key={this.state.ticker + "-ageCoefficients"}>
@@ -343,7 +412,7 @@ class MeetSetup extends React.Component<Props, InternalState> {
                     no={stringNo}
                   />
                 </FormGroup>
-                {getLiftsForSport(sport).map((lift) => (
+                {getMeetLifts(this.props.meet).map((lift) => (
                   <BarAndCollarsWeightKg key={lift + inKg} lift={lift} />
                 ))}
                 <Plates />
@@ -363,6 +432,7 @@ const mapStateToProps = (state: GlobalState): StateProps => ({
 
 const mapDispatchToProps = (dispatch: Dispatch): DispatchProps => ({
   setSport: (sport: Sport) => dispatch(setSport(sport)),
+  setMeetEvents: (sport: Sport, events: ReadonlyArray<Event>) => dispatch(setMeetEvents(sport, events)),
   setMeetName: (name: string) => dispatch(updateMeet({ name: name })),
   setCountry: (country: string) => dispatch(updateMeet({ country: country })),
   setState: (state: string) => dispatch(updateMeet({ state: state })),

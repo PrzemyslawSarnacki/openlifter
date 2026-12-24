@@ -33,8 +33,9 @@ import {
   OverwriteStoreAction,
   SetTableInfoAction,
   SetSportAction,
+  SetMeetEventsAction,
 } from "../types/actionTypes";
-import { getLiftsForSport } from "../logic/sport";
+import { getLiftsForSport, getLiftsOfEvents } from "../logic/sport";
 import { LiftingState } from "../types/stateTypes";
 import { checkExhausted } from "../types/utils";
 
@@ -63,7 +64,8 @@ type Action =
   | OverrideEntryIdAction
   | OverwriteStoreAction
   | SetTableInfoAction
-  | SetSportAction;
+  | SetSportAction
+  | SetMeetEventsAction;
 
 export default function liftingReducer(state: LiftingState = initialState, action: Action): LiftingState {
   switch (action.type) {
@@ -89,9 +91,17 @@ export default function liftingReducer(state: LiftingState = initialState, actio
       };
 
     case "SET_SPORT":
-      // Start on the sport's first lift, since the current one may not exist in it.
-      if (getLiftsForSport(action.sport).includes(state.lift)) return state;
+      // Start on the sport's first lift: the current one may not exist in it,
+      // and even a shared lift like the squat comes at a different point.
+      if (state.lift === getLiftsForSport(action.sport)[0]) return state;
       return { ...state, lift: getLiftsForSport(action.sport)[0], overrideAttempt: null, overrideEntryId: null };
+
+    case "SET_MEET_EVENTS": {
+      // Move off a lift that no event of the meet contests any more.
+      const lifts = getLiftsOfEvents(action.sport, action.events);
+      if (lifts.length === 0 || lifts.includes(state.lift)) return state;
+      return { ...state, lift: lifts[0], overrideAttempt: null, overrideEntryId: null };
+    }
 
     case "OVERRIDE_ATTEMPT":
       return { ...state, overrideAttempt: action.attempt };

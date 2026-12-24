@@ -20,7 +20,16 @@ import rootReducer from "../../reducers/rootReducer";
 import { setSport, updateMeet } from "../../actions/meetSetupActions";
 import { newDefaultEntry } from "../entry";
 import { BODYWEIGHT_ATTEMPT_KG } from "../sport";
-import { exportAsOpenStreetlifting, splitName, toCountryCode, toOslEvent } from "./openstreetlifting";
+import {
+  exportAllAsOpenStreetlifting,
+  exportAsOpenStreetlifting,
+  getOslFolder,
+  makeOpenStreetliftingZip,
+  toSlug,
+  splitName,
+  toCountryCode,
+  toOslEvent,
+} from "./openstreetlifting";
 
 import { Entry, LiftStatus } from "../../types/dataTypes";
 import { releaseVersion } from "../../versions";
@@ -141,7 +150,7 @@ describe("exportAsOpenStreetlifting", () => {
 
   it("writes entries in the archive format", () => {
     const state = makeState([julien, bodyweightLifter, bombed, noShow], { formula: "RIS 2024" });
-    const { entriesCsv } = exportAsOpenStreetlifting(state);
+    const { entriesCsv } = exportAsOpenStreetlifting(state, "MPIS");
     const rows = parseCsv(entriesCsv);
 
     const header = entriesCsv.split("\n")[0];
@@ -199,7 +208,7 @@ describe("exportAsOpenStreetlifting", () => {
 
   it("writes the competition details", () => {
     const state = makeState([julien], { lengthDays: 2, state: "Podlaskie" });
-    const { competitionToml, warnings } = exportAsOpenStreetlifting(state);
+    const { competitionToml, warnings } = exportAsOpenStreetlifting(state, "MPIS");
     expect(warnings).toEqual([]);
     expect(competitionToml).toEqual(
       [
@@ -224,24 +233,68 @@ describe("exportAsOpenStreetlifting", () => {
 
   it("omits RIS unless the meet scores by RIS", () => {
     const state = makeState([julien], { formula: "Total" });
-    const { entriesCsv } = exportAsOpenStreetlifting(state);
+    const { entriesCsv } = exportAsOpenStreetlifting(state, "MPIS");
     expect(entriesCsv).not.toContain("ReportedRisEdition");
     expect(parseCsv(entriesCsv)[0].ReportedRis).toEqual("");
   });
 
   it("warns about what the archive can't hold", () => {
-    const pd = lifter(4, "Pull Dip", { events: ["PI"], country: "Atlantis" });
-    const state = makeState([julien, bodyweightLifter, pd], { country: "" });
-    const { competitionToml, warnings } = exportAsOpenStreetlifting(state);
-    expect(warnings.length).toEqual(2);
-    expect(warnings[0]).toContain("1 lifter(s) did not enter event MPDS");
-    expect(warnings[1]).toContain("meet country is required");
+    const state = makeState([julien, bodyweightLifter], { country: "" });
+    const { competitionToml, warnings } = exportAsOpenStreetlifting(state, "MPIS");
+    expect(warnings).toEqual(["The meet country is required: set it on the Meet Setup page."]);
     expect(competitionToml.startsWith("# Exported by OpenLifter")).toBe(true);
+  });
+
+  it("exports each event as its own competition", () => {
+    const pd = lifter(4, "Pull Dip", {
+      events: ["PI"],
+      pullupKg: pad([40]),
+      pullupStatus: padStatus([1]),
+      dipsKg: pad([60]),
+      dipsStatus: padStatus([1]),
+    });
+    const exports = exportAllAsOpenStreetlifting(makeState([julien, pd]));
+    expect(exports.map((e) => e.oslEvent)).toEqual(["MPDS", "PD"]);
+
+    const [all4, pullDip] = exports;
+    expect(all4.competitionToml).toContain('name = "Lomza Street Power (MPDS)"');
+    expect(parseCsv(all4.entriesCsv).map((r) => r.LastName)).toEqual(["Capdeville"]);
+
+    expect(pullDip.competitionToml).toContain('event = "PD"');
+    expect(pullDip.competitionToml).toContain('name = "Lomza Street Power (PD)"');
+    const [row] = parseCsv(pullDip.entriesCsv);
+    expect(row.LastName).toEqual("Dip");
+    expect(row.TotalKg).toEqual("100");
+    expect(row.Status).toEqual("competed");
+    // RIS only scores MPDS.
+    expect(row.ReportedRis).toEqual("");
+    expect(pullDip.entriesCsv).not.toContain("ReportedRisEdition");
+    // Movements outside the event stay as empty columns.
+    expect(row.MuscleUp1Kg).toEqual("");
+    expect(row.Squat1Kg).toEqual("");
+
+    for (const e of exports) {
+      expect(e.warnings.some((w) => w.includes("held 2 events (MPDS, PD)"))).toBe(true);
+    }
+  });
+
+  it("exports a single-lift meet", () => {
+    const muscleUp = lifter(5, "Solo Muscle", {
+      events: ["M"],
+      muscleupKg: pad([BW, 20]),
+      muscleupStatus: padStatus([1, 1]),
+    });
+    const [only] = exportAllAsOpenStreetlifting(makeState([muscleUp]));
+    expect(only.oslEvent).toEqual("M");
+    expect(only.competitionToml).toContain('name = "Lomza Street Power"');
+    expect(only.warnings).toEqual([]);
+    const [row] = parseCsv(only.entriesCsv);
+    expect([row.MuscleUp1Kg, row.MuscleUp2Kg, row.BestMuscleUpKg, row.TotalKg]).toEqual(["0", "20", "20", "20"]);
   });
 
   it("warns about rows without a weight class", () => {
     const mx = lifter(6, "Alex Mixed", { sex: "Mx", pullupKg: pad([40]), pullupStatus: padStatus([1]) });
-    const { warnings } = exportAsOpenStreetlifting(makeState([julien, mx]));
+    const { warnings } = exportAsOpenStreetlifting(makeState([julien, mx]), "MPIS");
     expect(warnings.some((w) => w.includes("Alex Mixed: no weight class"))).toBe(true);
   });
 
@@ -254,7 +307,7 @@ describe("exportAsOpenStreetlifting", () => {
       lifter(4, "Bob Zed", { ...pull, bodyweightKg: 65 }),
       lifter(5, "Al Abel", { ...pull, bodyweightKg: 64 }),
     ];
-    const rows = parseCsv(exportAsOpenStreetlifting(makeState(entries)).entriesCsv);
+    const rows = parseCsv(exportAsOpenStreetlifting(makeState(entries), "MPIS").entriesCsv);
     expect(rows.map((r) => `${r.Sex} ${r.WeightClassKg} ${r.LastName}`)).toEqual([
       "M 66 Abel",
       "M 66 Zed",
@@ -271,7 +324,65 @@ describe("exportAsOpenStreetlifting", () => {
       pullupStatus: padStatus([1]),
     });
     const state = makeState([julien, junior]);
-    const rows = parseCsv(exportAsOpenStreetlifting(state).entriesCsv);
+    const rows = parseCsv(exportAsOpenStreetlifting(state, "MPIS").entriesCsv);
     expect(rows.map((r) => r.Division).sort()).toEqual(["Junior", "Open"]);
+  });
+});
+
+describe("archive folders", () => {
+  it("names folders as the archive does", () => {
+    expect(toSlug("Łomża Street Power")).toEqual("lomza-street-power");
+    expect(toSlug("Interrégionale Nord-Est")).toEqual("interregionale-nord-est");
+    expect(toSlug("  FNSL!! ")).toEqual("fnsl");
+
+    const meet = makeState([]).meet;
+    expect(getOslFolder(meet, "MPDS", false)).toEqual("test-federation/2026/lomza-street-power-2026");
+    expect(getOslFolder(meet, "PD", true)).toEqual("test-federation/2026/lomza-street-power-pd-2026");
+    // A year already in the name isn't repeated.
+    expect(getOslFolder({ ...meet, name: "Lomza Street Power 2026" }, "MPDS", false)).toEqual(
+      "test-federation/2026/lomza-street-power-2026",
+    );
+  });
+
+  it("packs every competition into one ZIP in the archive layout", () => {
+    const pd = lifter(4, "Pull Dip", { events: ["PI"], pullupKg: pad([40]), pullupStatus: padStatus([1]) });
+    const all4 = lifter(1, "All Four", { muscleupKg: pad([10]), muscleupStatus: padStatus([1]) });
+    const { zip, fileName, exports } = makeOpenStreetliftingZip(makeState([all4, pd]));
+    expect(fileName).toEqual("openstreetlifting-lomza-street-power-2026.zip");
+    expect(exports.map((e) => e.folder)).toEqual([
+      "test-federation/2026/lomza-street-power-mpds-2026",
+      "test-federation/2026/lomza-street-power-pd-2026",
+    ]);
+
+    // A ZIP starts with a local file header and ends with the end record,
+    // which counts four files: two per competition.
+    const view = new DataView(zip.buffer);
+    expect(view.getUint32(0, true)).toEqual(0x04034b50);
+    const end = zip.length - 22;
+    expect(view.getUint32(end, true)).toEqual(0x06054b50);
+    expect(view.getUint16(end + 10, true)).toEqual(4);
+  });
+});
+
+describe("custom weight classes", () => {
+  const withBodyweight = (id: number, name: string, bodyweightKg: number) =>
+    lifter(id, name, { bodyweightKg, pullupKg: pad([40]), pullupStatus: padStatus([1]) });
+
+  it("exports classes like -75, -85 and +85", () => {
+    const state = makeState(
+      [withBodyweight(1, "Light One", 70), withBodyweight(2, "Middle One", 85), withBodyweight(3, "Heavy One", 92)],
+      { weightClassesKgMen: [75, 85] },
+    );
+    const rows = parseCsv(exportAsOpenStreetlifting(state, "MPIS").entriesCsv);
+    expect(rows.map((r) => r.WeightClassKg)).toEqual(["75", "85", "85+"]);
+  });
+
+  it("leaves the class column out of an open meet without classes", () => {
+    const state = makeState([withBodyweight(1, "Light One", 70), withBodyweight(2, "Heavy One", 92)], {
+      weightClassesKgMen: [],
+    });
+    const { entriesCsv, warnings } = exportAsOpenStreetlifting(state, "MPIS");
+    expect(entriesCsv).not.toContain("WeightClassKg");
+    expect(warnings).toEqual([]);
   });
 });

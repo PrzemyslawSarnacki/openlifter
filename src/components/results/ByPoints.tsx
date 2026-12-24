@@ -140,7 +140,7 @@ class ByPoints extends React.Component<Props> {
         <td>{entry.bodyweightKg === 0 ? null : wtcls}</td>
         <td>{entry.bodyweightKg === 0 ? null : displayWeight(bw, language)}</td>
         <td>{entry.age === 0 ? null : displayNumber(entry.age, language)}</td>
-        {renderLiftCells(entry, sport, inKg, language)}
+        {renderLiftCells(entry, sport, category.event, inKg, language)}
         <td>{hasTotal ? displayWeight(total, language) : ""}</td>
         <td>{pointsStr}</td>
       </tr>
@@ -216,7 +216,7 @@ class ByPoints extends React.Component<Props> {
                 <th>{getString("lifting.column-weightclass", language)}</th>
                 <th>{getString("lifting.column-bodyweight", language)}</th>
                 <th>{getString("lifting.column-age", language)}</th>
-                {renderLiftHeaders(this.props.meet.sport, language)}
+                {renderLiftHeaders(this.props.meet.sport, category.event, language)}
                 <th>{getString("lifting.column-finaltotal", language)}</th>
                 <th>
                   {this.props.ageCoefficients === "None"

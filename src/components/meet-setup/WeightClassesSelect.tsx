@@ -24,7 +24,8 @@ import Form from "react-bootstrap/Form";
 import CreatableSelect from "react-select/creatable";
 
 import { getString } from "../../logic/strings";
-import { string2number, displayWeight } from "../../logic/units";
+import { displayWeight } from "../../logic/units";
+import { parseWeightClasses } from "../../logic/weightClassInput";
 
 import { setWeightClasses } from "../../actions/meetSetupActions";
 
@@ -124,35 +125,21 @@ class WeightClassesSelect extends React.Component<Props, InternalState> {
     const { inputValue, value } = this.state;
     if (!inputValue) return;
     if (event.key === "Enter" || event.key === "Tab") {
-      const asNumber = string2number(inputValue);
-
-      // Disallow creating non-numeric inputs.
-      if (isNaN(asNumber) || !isFinite(asNumber)) {
+      // Accepts "-75", "75", "+85", "85+" or several at once, like "-75 -85 +85".
+      // Anything unreadable is dropped, as before.
+      const limits = parseWeightClasses(inputValue);
+      if (limits === null) {
         this.setState({ inputValue: "" });
         event.preventDefault();
         return;
       }
 
-      // Disallow negative inputs.
-      // The string check is for negative zero.
-      if (asNumber < 0 || inputValue.includes("-")) {
-        this.setState({ inputValue: "" });
-        event.preventDefault();
-        return;
-      }
-
-      // Disallow creating redundant classes.
-      for (let i = 0; i < value.length; i++) {
-        if (string2number(value[i].label) === asNumber) {
-          // Silently drop the redundant weightclass.
-          this.setState({ inputValue: "" });
-          event.preventDefault();
-          return;
-        }
-      }
+      // Silently drop redundant weightclasses.
+      const existing = value.map((option) => Number(option.value));
+      const added = limits.filter((limit, i) => !existing.includes(limit) && limits.indexOf(limit) === i);
 
       // Sort the new value into the array.
-      let newValue = [...value, createOption(inputValue)];
+      let newValue = [...value, ...added.map((limit) => createOption(displayWeight(limit, this.props.language)))];
       newValue = newValue.sort((a, b) => Number(a.value) - Number(b.value));
 
       this.setState({

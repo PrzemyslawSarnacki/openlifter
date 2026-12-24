@@ -25,6 +25,7 @@
 // written as comments at the top of competition.toml.
 
 import { csvString, Csv } from "./csv";
+import { makeZip, ZipFile } from "./zip";
 import { getFinalResults } from "../divisionPlace";
 import { getPoints } from "../coefficients/coefficients";
 import {
@@ -35,7 +36,14 @@ import {
   liftToAttemptFieldName,
   liftToStatusFieldName,
 } from "../entry";
-import { attemptKg, getLiftsInEvent, isAttemptDeclared, isRisFormula } from "../sport";
+import {
+  attemptKg,
+  getEventsForSport,
+  getFullEventForSport,
+  getLiftsInEvent,
+  isAttemptDeclared,
+  isRisFormula,
+} from "../sport";
 import { displayWeight } from "../units";
 
 import { Entry, Event, Language, Lift } from "../../types/dataTypes";
@@ -52,6 +60,9 @@ const MOVEMENTS: ReadonlyArray<{ lift: Lift; letter: string; column: string; nam
 ];
 
 export type OpenStreetliftingExport = {
+  event: Event;
+  oslEvent: string; // Like "MPDS" or "PD".
+  folder: string; // The archive folder, like "fnsl/2026/lomza-street-power-2026".
   competitionToml: string;
   entriesCsv: string;
   warnings: Array<string>;
@@ -214,24 +225,47 @@ const attemptCell = (entry: Entry, lift: Lift, i: number): string => {
   return status === 1 ? kg : kg + "x";
 };
 
-// Picks the event of the competition. OpenStreetlifting files hold one event,
-// so the event that the most lifters entered is exported.
-const pickEvent = (entries: ReadonlyArray<Entry>): Event | null => {
-  const counts = new Map<Event, number>();
-  for (const entry of entries) {
-    for (const event of entry.events) {
-      counts.set(event, (counts.get(event) ?? 0) + 1);
-    }
-  }
-  let best: Event | null = null;
-  let bestCount = 0;
-  for (const [event, count] of counts) {
-    if (count > bestCount) {
-      best = event;
-      bestCount = count;
-    }
-  }
-  return best;
+// Lowercase ASCII words joined by hyphens, as the archive names its folders.
+export const toSlug = (text: string): string => {
+  // Letters that don't decompose into a base letter and an accent.
+  const special: { [c: string]: string } = {
+    ł: "l",
+    Ł: "l",
+    ø: "o",
+    Ø: "o",
+    ß: "ss",
+    æ: "ae",
+    Æ: "ae",
+    đ: "d",
+    Đ: "d",
+    œ: "oe",
+    Œ: "oe",
+  };
+  return text
+    .replace(/[łŁøØßæÆđĐœŒ]/g, (c) => special[c])
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+};
+
+// The competition's folder in the archive: {federation}/{year}/{slug}, with
+// the year last in the slug, like "fnsl/2025/fnsl-pull-only-2025".
+// A meet with several events gets one folder per event.
+export const getOslFolder = (meet: MeetState, oslEvent: string, isMultiEvent: boolean): string => {
+  const year = meet.date.slice(0, 4);
+  const federation = toSlug(meet.federation) || "federation";
+  const name = (toSlug(meet.name) || "competition").replace(new RegExp(`-?${year}$`), "") || "competition";
+  const event = isMultiEvent ? "-" + oslEvent.toLowerCase() : "";
+  return `${federation}/${year}/${name}${event}-${year}`;
+};
+
+// The events that lifters entered, in display order (MPDS first).
+// OpenStreetlifting stores each event as its own competition.
+export const getExportEvents = (state: GlobalState): Array<Event> => {
+  const entered = new Set(state.registration.entries.flatMap((entry) => entry.events));
+  return getEventsForSport(state.meet.sport).filter((event) => entered.has(event));
 };
 
 // ---------------------------------------------------------------------------
@@ -240,6 +274,7 @@ const pickEvent = (entries: ReadonlyArray<Entry>): Event | null => {
 
 const makeCompetitionToml = (
   meet: MeetState,
+  competitionName: string,
   oslEvent: string,
   scoring: string | null,
   language: Language,
@@ -251,7 +286,7 @@ const makeCompetitionToml = (
   lines.push(`sources = [${tomlString(`Official results recorded in OpenLifter ${releaseVersion}`)}]`);
   lines.push("");
   lines.push("[competition]");
-  lines.push(`name = ${tomlString(meet.name)}`);
+  lines.push(`name = ${tomlString(competitionName)}`);
   lines.push(`start_date = ${tomlString(meet.date)}`);
   if (meet.lengthDays > 1) {
     lines.push(`end_date = ${tomlString(addDays(meet.date, meet.lengthDays - 1))}`);
@@ -276,12 +311,19 @@ const makeCompetitionToml = (
   return lines.join("\n") + "\n";
 };
 
-export const exportAsOpenStreetlifting = (state: GlobalState): OpenStreetliftingExport => {
+// Exports every event of the meet, each as its own OpenStreetlifting competition.
+export const exportAllAsOpenStreetlifting = (state: GlobalState): Array<OpenStreetliftingExport> => {
+  const events = getExportEvents(state);
+  if (events.length === 0) return [exportAsOpenStreetlifting(state, getFullEventForSport(state.meet.sport))];
+  return events.map((event) => exportAsOpenStreetlifting(state, event));
+};
+
+// Exports one event of the meet as an OpenStreetlifting competition.
+export const exportAsOpenStreetlifting = (state: GlobalState, event: Event): OpenStreetliftingExport => {
   const meet = state.meet;
   const language = state.language;
   const warnings: Array<string> = [];
 
-  const event: Event = pickEvent(state.registration.entries) ?? "MPIS";
   const eventLifts = getLiftsInEvent(event);
   const oslEvent = toOslEvent(event);
   const isFullEvent = event === "MPIS";
@@ -292,15 +334,15 @@ export const exportAsOpenStreetlifting = (state: GlobalState): OpenStreetlifting
 
   const results = getFinalResults(state.registration.entries, meet).filter((r) => r.category.event === event);
 
-  // Count lifters registered in other events, which this file can't hold.
-  const otherEventIds = new Set<number>();
-  for (const entry of state.registration.entries) {
-    if (!entry.events.includes(event)) otherEventIds.add(entry.id);
-  }
-  if (otherEventIds.size > 0) {
+  // A meet with several events becomes several competitions, which the
+  // archive tells apart by name, like "Only Dips" next to "Only Squat".
+  const allEvents = getExportEvents(state);
+  const competitionName = allEvents.length > 1 ? `${meet.name} (${oslEvent})` : meet.name;
+  if (allEvents.length > 1) {
     warnings.push(
-      `${otherEventIds.size} lifter(s) did not enter event ${oslEvent} and are left out: ` +
-        "OpenStreetlifting holds one event per competition, so submit other events as their own competition.",
+      `The meet held ${allEvents.length} events (${allEvents.map(toOslEvent).join(", ")}), and OpenStreetlifting ` +
+        `stores each as its own competition. This is the ${oslEvent} competition, named "${competitionName}": ` +
+        "rename it if the federation uses another name.",
     );
   }
 
@@ -427,7 +469,7 @@ export const exportAsOpenStreetlifting = (state: GlobalState): OpenStreetlifting
     warnings.push("The federation is required: set it on the Meet Setup page.");
   }
 
-  let competitionToml = makeCompetitionToml(meet, oslEvent, scoring, language, warnings);
+  let competitionToml = makeCompetitionToml(meet, competitionName, oslEvent, scoring, language, warnings);
   if (warnings.length > 0) {
     const unique = Array.from(new Set(warnings));
     const header = [
@@ -440,8 +482,27 @@ export const exportAsOpenStreetlifting = (state: GlobalState): OpenStreetlifting
   }
 
   return {
+    event,
+    oslEvent,
+    folder: getOslFolder(meet, oslEvent, allEvents.length > 1),
     competitionToml,
     entriesCsv: csv.toString(),
     warnings: Array.from(new Set(warnings)),
   };
+};
+
+// Packs every competition of the meet into one ZIP, laid out as the archive's
+// backend/data/competitions folder, so it can be dropped into a fork of the
+// repository or sent to the maintainer as it is.
+export const makeOpenStreetliftingZip = (
+  state: GlobalState,
+): { zip: Uint8Array; fileName: string; exports: Array<OpenStreetliftingExport> } => {
+  const exports = exportAllAsOpenStreetlifting(state);
+  const files: Array<ZipFile> = [];
+  for (const e of exports) {
+    files.push({ path: `${e.folder}/competition.toml`, content: e.competitionToml });
+    files.push({ path: `${e.folder}/entries.csv`, content: e.entriesCsv });
+  }
+  const meetSlug = getOslFolder(state.meet, "", false).split("/")[2];
+  return { zip: makeZip(files), fileName: `openstreetlifting-${meetSlug}.zip`, exports };
 };

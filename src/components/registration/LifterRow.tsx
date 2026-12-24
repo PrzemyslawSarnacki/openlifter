@@ -35,7 +35,7 @@ import Row from "react-bootstrap/Row";
 import Select from "react-select";
 
 import { getString, localizeEvent } from "../../logic/strings";
-import { getEventsForSport } from "../../logic/sport";
+import { getEventsForSport, getMeetEvents } from "../../logic/sport";
 import { displayNumber, string2number } from "../../logic/units";
 import LocalizedString from "../translations/LocalizedString";
 import ValidatedInput from "../ValidatedInput";
@@ -331,10 +331,14 @@ class LifterRow extends React.Component<Props, InternalState> {
     const stringMemberIdPlaceholder = getString("registration.member-id-placeholder", language);
     const stringSelectPlaceholder = getString("common.select-placeholder", language);
 
-    const eventOptions = getEventsForSport(this.props.meet.sport).map((event) => ({
-      value: event,
-      label: localizeEvent(event, language),
-    }));
+    // The meet's events, plus any other event this lifter was entered in.
+    const meetEvents = getMeetEvents(this.props.meet);
+    const eventOptions = getEventsForSport(this.props.meet.sport)
+      .filter((event) => meetEvents.includes(event) || entry.events.includes(event))
+      .map((event) => ({
+        value: event,
+        label: localizeEvent(event, language),
+      }));
 
     return (
       <Card style={{ overflow: "visible", marginBottom: "17px" }}>

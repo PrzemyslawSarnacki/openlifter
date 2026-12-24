@@ -25,8 +25,9 @@ import Table from "react-bootstrap/Table";
 import { getString, localizeLift } from "../../logic/strings";
 import { getWeighinsColumns } from "./columns";
 
-import { Entry, Language, Sport } from "../../types/dataTypes";
-import { GlobalState } from "../../types/stateTypes";
+import { Entry, Language } from "../../types/dataTypes";
+import { GlobalState, MeetState } from "../../types/stateTypes";
+import { getMeetLifts } from "../../logic/sport";
 
 interface OwnProps {
   entries: Array<Entry>;
@@ -36,7 +37,7 @@ interface OwnProps {
 
 interface StateProps {
   inKg: boolean;
-  sport: Sport;
+  meet: MeetState;
   language: Language;
 }
 
@@ -54,7 +55,10 @@ class LifterTable extends React.Component<Props> {
     const { entries } = this.props;
     const inLiftingPage = this.props.inLiftingPage === true;
 
-    return entries.map((entry) => <LifterRow key={entry.id} id={entry.id} inLiftingPage={inLiftingPage} />);
+    const lifts = getMeetLifts(this.props.meet, entries);
+    return entries.map((entry) => (
+      <LifterRow key={entry.id} id={entry.id} lifts={lifts} inLiftingPage={inLiftingPage} />
+    ));
   };
 
   renderHeader = () => {
@@ -66,7 +70,8 @@ class LifterTable extends React.Component<Props> {
     const language = this.props.language;
     const bodyweightId = inKg ? "weigh-ins.bodyweight-header-kg" : "weigh-ins.bodyweight-header-lbs";
 
-    const liftColumns = getWeighinsColumns(this.props.sport).map((column) => {
+    const lifts = getMeetLifts(this.props.meet, this.props.entries);
+    const liftColumns = getWeighinsColumns(this.props.meet.sport, lifts).map((column) => {
       const key = column.kind + column.lift;
       if (column.kind === "rack") {
         switch (column.lift) {
@@ -90,7 +95,7 @@ class LifterTable extends React.Component<Props> {
       // Openers for the powerlifts keep their own, already-translated headers.
       switch (column.lift) {
         case "S":
-          if (this.props.sport === "powerlifting") {
+          if (this.props.meet.sport === "powerlifting") {
             return (
               <th key={key} style={shortStyle}>
                 {getString(inKg ? "weigh-ins.squat-header-kg" : "weigh-ins.squat-header-lbs", language)}
@@ -155,7 +160,7 @@ class LifterTable extends React.Component<Props> {
 
 const mapStateToProps = (state: GlobalState): StateProps => ({
   inKg: state.meet.inKg,
-  sport: state.meet.sport,
+  meet: state.meet,
   language: state.language,
 });
 

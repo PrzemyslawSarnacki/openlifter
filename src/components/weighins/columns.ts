@@ -23,7 +23,12 @@ import { checkExhausted } from "../../types/utils";
 
 export type WeighinsColumn = { kind: "rack"; lift: "S" | "B" } | { kind: "opener"; lift: Lift };
 
-export const getWeighinsColumns = (sport: Sport): Array<WeighinsColumn> => {
+// The columns for the given lifts of the sport, in the sport's order.
+export const getWeighinsColumns = (sport: Sport, lifts: ReadonlyArray<Lift>): Array<WeighinsColumn> => {
+  return getSportColumns(sport).filter((column) => lifts.includes(column.lift));
+};
+
+const getSportColumns = (sport: Sport): Array<WeighinsColumn> => {
   switch (sport) {
     case "powerlifting":
       return [

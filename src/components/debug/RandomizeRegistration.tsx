@@ -19,6 +19,7 @@
 // Randomizes the Registration page, for debugging.
 
 import React from "react";
+import { getMeetEvents } from "../../logic/sport";
 import { connect } from "react-redux";
 import { Dispatch } from "redux";
 
@@ -234,8 +235,9 @@ class RandomizeRegistrationButton extends React.Component<Props> {
       const events: Event[] = [];
       const isStreetlifting = this.props.meet.sport === "streetlifting";
       if (isStreetlifting) {
-        // Most streetlifters do all four lifts; some only pull-ups and dips.
-        events.push(Math.random() < 0.8 ? "MPIS" : "PI");
+        // Most lifters enter the meet's first event; the rest another of its events.
+        const meetEvents = getMeetEvents(this.props.meet);
+        events.push(Math.random() < 0.7 ? meetEvents[0] : meetEvents[randomInt(0, meetEvents.length - 1)]);
       } else {
         if (Math.random() < 0.5) {
           events.push("SBD");

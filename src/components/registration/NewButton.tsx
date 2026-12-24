@@ -26,13 +26,13 @@ import Button from "react-bootstrap/Button";
 
 import { newRegistration } from "../../actions/registrationActions";
 
-import { Entry, Sport } from "../../types/dataTypes";
-import { GlobalState } from "../../types/stateTypes";
-import { getDefaultEquipment, getFullEventForSport } from "../../logic/sport";
+import { Entry } from "../../types/dataTypes";
+import { GlobalState, MeetState } from "../../types/stateTypes";
+import { getDefaultEquipment, getDefaultEvent } from "../../logic/sport";
 import { Dispatch } from "redux";
 
 interface StateProps {
-  sport: Sport;
+  meet: MeetState;
 }
 
 interface DispatchProps {
@@ -48,10 +48,10 @@ class NewButton extends React.Component<Props> {
   }
 
   handleClick = () => {
-    if (this.props.sport === "streetlifting") {
-      // Most streetlifters compete in all four lifts.
-      const sport = this.props.sport;
-      this.props.newRegistration({ equipment: getDefaultEquipment(sport), events: [getFullEventForSport(sport)] });
+    const meet = this.props.meet;
+    if (meet.sport === "streetlifting") {
+      // A new lifter starts in the meet's first event.
+      this.props.newRegistration({ equipment: getDefaultEquipment(meet.sport), events: [getDefaultEvent(meet)] });
     } else {
       this.props.newRegistration({});
     }
@@ -73,7 +73,7 @@ const mapDispatchToProps = (dispatch: Dispatch): DispatchProps => {
 };
 
 const mapStateToProps = (state: GlobalState): StateProps => ({
-  sport: state.meet.sport,
+  meet: state.meet,
 });
 
 export default connect(mapStateToProps, mapDispatchToProps)(NewButton);

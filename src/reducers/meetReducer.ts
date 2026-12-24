@@ -24,7 +24,7 @@ import { MeetSetupAction, OverwriteStoreAction } from "../types/actionTypes";
 import { Language, Plate } from "../types/dataTypes";
 import { MeetState } from "../types/stateTypes";
 import { checkExhausted } from "../types/utils";
-import { getSportDefaults } from "../logic/sport";
+import { getSportDefaults, getEventsForSport } from "../logic/sport";
 
 const defaultPlatformsOnDay = 1;
 
@@ -66,6 +66,7 @@ const defaultPlatesLbs: ReadonlyArray<Plate> = [
 const initialState: MeetState = {
   // Sanction information.
   sport: "powerlifting",
+  meetEvents: [],
   name: "",
   country: "",
   state: "",
@@ -164,6 +165,13 @@ export default function meetReducer(state: MeetState = initialState, action: Act
     case "SET_SPORT":
       if (action.sport === state.sport) return state;
       return { ...state, ...getSportDefaults(action.sport) };
+
+    case "SET_MEET_EVENTS":
+      // Kept in the sport's display order, so the first is the default event.
+      return {
+        ...state,
+        meetEvents: getEventsForSport(state.sport).filter((event) => action.events.includes(event)),
+      };
 
     case "SET_MEET_NAME":
       return { ...state, name: action.name };
