@@ -21,13 +21,21 @@
 // separators, and the format of each field must exactly match our internal format.
 
 import { csvDate, Csv, getSpreadsheetColumnName } from "../export/csv";
-import { newDefaultEntry } from "../entry";
+import { liftToAttemptFieldName, newDefaultEntry } from "../entry";
 
 import { parseInteger, parseDate } from "../parsers";
-import { getString, delocalizeEquipment, delocalizeEvent, delocalizeFlight, delocalizeSex } from "../strings";
+import {
+  getString,
+  delocalizeEquipment,
+  delocalizeEvent,
+  delocalizeFlight,
+  delocalizeSex,
+  localizeEvent,
+} from "../strings";
+import { getDefaultEquipment, getEventsForSport, toStoredAttemptKg } from "../sport";
 import { displayNumber, lbs2kg } from "../units";
 
-import { Entry, Language } from "../../types/dataTypes";
+import { Entry, Language, Lift, Sport } from "../../types/dataTypes";
 import { GlobalState } from "../../types/stateTypes";
 
 // Generates a string representing a downloadable CSV file, for use as an example
@@ -35,7 +43,9 @@ import { GlobalState } from "../../types/stateTypes";
 //
 // This is in code so that it can live right next to loadRegistrations()
 // for easier long-term maintenance.
-export const makeExampleRegistrationsCsv = (language: Language): string => {
+export const makeExampleRegistrationsCsv = (language: Language, sport: Sport = "powerlifting"): string => {
+  if (sport === "streetlifting") return makeExampleStreetliftingCsv(language);
+
   const csv = new Csv();
   csv.rows = [[]]; // appendColumns() will resize the dummy row correctly.
 
@@ -107,6 +117,55 @@ export const makeExampleRegistrationsCsv = (language: Language): string => {
   return csv.toString();
 };
 
+// The streetlifting example: no equipment, and openers for its four lifts.
+// The muscle-up opener of 0 declares a bodyweight attempt.
+const makeExampleStreetliftingCsv = (language: Language): string => {
+  const csv = new Csv();
+  csv.rows = [[]]; // appendColumns() will resize the dummy row correctly.
+
+  const day = getString("import.column-day", language);
+  const platform = getString("import.column-platform", language);
+  const flight = getString("import.column-flight", language);
+  const name = getString("import.column-name", language);
+  const sex = getString("import.column-sex", language);
+  const division1 = getString("import.column-division-n", language).replace("{N}", "1");
+  const event1 = getString("import.column-event-n", language).replace("{N}", "1");
+  const birthdate = getString("import.column-birthdate", language);
+  const bodyweight = getString("import.column-bodyweight", language);
+  const muscleupOpener = getString("import.column-muscleupOpener", language);
+  const pullupOpener = getString("import.column-pullupOpener", language);
+  const dipsOpener = getString("import.column-dipsOpener", language);
+  const squatOpener = getString("import.column-squatOpener", language);
+  const squatRackInfo = getString("import.column-squatRack", language);
+  const country = getString("import.column-country", language);
+  const team = getString("import.column-team", language);
+  const instagram = getString("import.column-instagram", language);
+
+  csv.appendColumns([day, platform, flight, name, sex, division1, event1, birthdate, bodyweight]);
+  csv.appendColumns([muscleupOpener, pullupOpener, dipsOpener, squatOpener, squatRackInfo]);
+  csv.appendColumns([country, team, instagram]);
+
+  const row = csv.rows[0];
+  row[csv.index(day)] = "1";
+  row[csv.index(platform)] = "1";
+  row[csv.index(flight)] = getString("flight.a", language);
+  row[csv.index(name)] = getString("import.example-name", language);
+  row[csv.index(sex)] = getString("import.example-sex", language);
+  row[csv.index(division1)] = getString("import.example-division1", language);
+  row[csv.index(event1)] = getString("event.mpis", language);
+  row[csv.index(birthdate)] = csvDate(getString("import.example-birthdate", language));
+  row[csv.index(bodyweight)] = "66.3";
+  row[csv.index(muscleupOpener)] = "0";
+  row[csv.index(pullupOpener)] = "40";
+  row[csv.index(dipsOpener)] = "60";
+  row[csv.index(squatOpener)] = "150";
+  row[csv.index(squatRackInfo)] = "13";
+  row[csv.index(country)] = getString("import.example-country", language);
+  row[csv.index(instagram)] = getString("import.example-instagram", language);
+
+  return csv.toString();
+};
+
 // Attempts to load registration information from a CSV object.
 //
 // On success, returns an array of Entry objects.
@@ -141,6 +200,9 @@ export const loadRegistrations = (state: GlobalState, csv: Csv, language: Langua
   const col_benchOpener = getString("import.column-benchOpener", language);
   const col_benchRackInfo = getString("import.column-benchRack", language);
   const col_deadliftOpener = getString("import.column-deadliftOpener", language);
+  const col_muscleupOpener = getString("import.column-muscleupOpener", language);
+  const col_pullupOpener = getString("import.column-pullupOpener", language);
+  const col_dipsOpener = getString("import.column-dipsOpener", language);
   const col_memberid = getString("import.column-memberid", language);
   const col_country = getString("import.column-country", language);
   const col_state = getString("import.column-state", language);
@@ -150,18 +212,33 @@ export const loadRegistrations = (state: GlobalState, csv: Csv, language: Langua
   const col_instagram = getString("import.column-instagram", language);
   const col_notes = getString("import.column-notes", language);
 
+  const sport = state.meet.sport;
+  const isStreetlifting = sport === "streetlifting";
+
+  // Opener columns, by the lift they set.
+  const openerColumns = new Map<string, Lift>([
+    [col_squatOpener, "S"],
+    [col_benchOpener, "B"],
+    [col_deadliftOpener, "D"],
+    [col_muscleupOpener, "M"],
+    [col_pullupOpener, "P"],
+    [col_dipsOpener, "I"],
+  ]);
+
   // Every fieldname must be either mandatory or optional.
+  // Streetlifting has no equipment categories, so Equipment is optional there.
   const MANDATORY_FIELDNAMES = [
     col_day,
     col_platform,
     col_flight,
     col_name,
     col_sex,
-    col_equipment,
+    ...(isStreetlifting ? [] : [col_equipment]),
     col_division1,
     col_event1,
   ];
   const OPTIONAL_FIELDNAMES = [
+    ...(isStreetlifting ? [col_equipment, col_muscleupOpener, col_pullupOpener, col_dipsOpener] : []),
     col_division2,
     col_division3,
     col_division4,
@@ -243,6 +320,7 @@ export const loadRegistrations = (state: GlobalState, csv: Csv, language: Langua
     }
 
     const entry: Entry = newDefaultEntry(nextEntryId++);
+    entry.equipment = getDefaultEquipment(sport);
     entries.push(entry);
 
     // Iterate over each field and integrate it into the Entry object.
@@ -403,7 +481,7 @@ export const loadRegistrations = (state: GlobalState, csv: Csv, language: Langua
           }
         } else {
           try {
-            const evt = delocalizeEvent(val, language);
+            const evt = delocalizeEvent(val, language, sport);
 
             // Check for duplicates.
             if (entry.events.includes(evt)) {
@@ -411,6 +489,15 @@ export const loadRegistrations = (state: GlobalState, csv: Csv, language: Langua
             }
             entry.events.push(evt);
           } catch (err) {
+            if (isStreetlifting) {
+              const events = getEventsForSport(sport)
+                .map((event) => localizeEvent(event, language))
+                .join(", ");
+              return (
+                errprefix +
+                getString("error.csv-field-suffix-event-invalid-sport", language).replace("{events}", events)
+              );
+            }
             const e = getString("error.csv-field-suffix-event-invalid", language);
             const sbd = getString("event.sbd", language);
             const bd = getString("event.bd", language);
@@ -461,40 +548,23 @@ export const loadRegistrations = (state: GlobalState, csv: Csv, language: Langua
           }
           entry.bodyweightKg = bodyweightKg;
         }
-      } else if (fieldname === col_squatOpener) {
+      } else if (openerColumns.has(fieldname)) {
+        const lift = openerColumns.get(fieldname) as Lift;
         if (val !== "") {
-          const squatOpenerKg = state.meet.inKg ? parseFloat(val) : lbs2kg(parseFloat(val));
-          if (isNaN(squatOpenerKg) || squatOpenerKg < 0) {
+          const openerKg = state.meet.inKg ? parseFloat(val) : lbs2kg(parseFloat(val));
+          if (isNaN(openerKg) || openerKg < 0) {
             return errprefix + getString("error.csv-field-empty-or-positive-float", language);
           }
-          if (entry.events.filter((event) => event.includes("S")).length > 0) {
-            entry.squatKg[0] = squatOpenerKg;
+          // Only set openers for lifts the lifter is competing in.
+          // A streetlifting opener of 0 declares a bodyweight attempt.
+          if (entry.events.some((event) => event.includes(lift))) {
+            entry[liftToAttemptFieldName(lift)][0] = toStoredAttemptKg(lift, openerKg);
           }
         }
       } else if (fieldname === col_squatRackInfo) {
         entry.squatRackInfo = val;
-      } else if (fieldname === col_benchOpener) {
-        if (val !== "") {
-          const benchOpenerKg = state.meet.inKg ? parseFloat(val) : lbs2kg(parseFloat(val));
-          if (isNaN(benchOpenerKg) || benchOpenerKg < 0) {
-            return errprefix + getString("error.csv-field-empty-or-positive-float", language);
-          }
-          if (entry.events.filter((event) => event.includes("B")).length > 0) {
-            entry.benchKg[0] = benchOpenerKg;
-          }
-        }
       } else if (fieldname === col_benchRackInfo) {
         entry.benchRackInfo = val;
-      } else if (fieldname === col_deadliftOpener) {
-        if (val !== "") {
-          const deadliftOpenerKg = state.meet.inKg ? parseFloat(val) : lbs2kg(parseFloat(val));
-          if (isNaN(deadliftOpenerKg) || deadliftOpenerKg < 0) {
-            return errprefix + getString("error.csv-field-empty-or-positive-float", language);
-          }
-          if (entry.events.filter((event) => event.includes("D")).length > 0) {
-            entry.deadliftKg[0] = deadliftOpenerKg;
-          }
-        }
       } else if (fieldname === col_memberid) {
         entry.memberId = val;
       } else if (fieldname === col_country) {

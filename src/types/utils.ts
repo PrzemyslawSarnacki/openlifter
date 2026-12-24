@@ -21,7 +21,7 @@
 // Because the Redux store is immutable, all types are internally prefixed
 // with the "readonly " covariant type, which makes them immutable.
 
-import { AgeCoefficients, Flight, Formula, Lift, Sex } from "./dataTypes";
+import { AgeCoefficients, Flight, Formula, Lift, Sex, Sport } from "./dataTypes";
 
 // This is purely used by the type system to raise a compile error when
 // we are trying to perform an exhaustive check (eg in a switch).
@@ -104,6 +104,9 @@ export function assertLift(value: string): value is Lift {
     case "S":
     case "B":
     case "D":
+    case "M":
+    case "P":
+    case "I":
       return true;
     default:
       checkExhausted(lift);
@@ -135,6 +138,9 @@ export function assertFormula(value: string): value is Formula {
     case "NASA Points":
     case "Reshel":
     case "Schwartz/Malone":
+    case "RIS 2024":
+    case "RIS 2025":
+    case "RIS 2026":
     case "Total":
     case "Wilks":
     case "Wilks2020":
@@ -142,5 +148,17 @@ export function assertFormula(value: string): value is Formula {
     default:
       checkExhausted(formula);
       throw new Error(`Expected a string which corresponds to a Formula, got "${value}"`);
+  }
+}
+
+export function assertSport(value: string): value is Sport {
+  const sport = value as Sport;
+  switch (sport) {
+    case "powerlifting":
+    case "streetlifting":
+      return true;
+    default:
+      checkExhausted(sport);
+      throw new Error(`Expected a string which corresponds to a Sport, got "${value}"`);
   }
 }

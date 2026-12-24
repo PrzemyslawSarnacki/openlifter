@@ -25,10 +25,13 @@ import thunk from "redux-thunk";
 import rootReducer from "./reducers/rootReducer";
 
 import { GlobalState } from "./types/stateTypes";
+import { migrateState } from "./logic/migrate";
 
 const persistConfig = {
   key: "root",
   storage,
+  // The saved session may predate newer fields, like those for streetlifting.
+  migrate: (state: any) => Promise.resolve(migrateState(state)),
 };
 
 const persistedReducer = persistReducer(persistConfig, rootReducer);

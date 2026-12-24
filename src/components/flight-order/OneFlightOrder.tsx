@@ -27,27 +27,22 @@ import Table from "react-bootstrap/Table";
 
 import { liftToAttemptFieldName } from "../../logic/entry";
 import { orderEntriesByAttempt } from "../../logic/liftingOrder";
-import { getString, localizeFlight } from "../../logic/strings";
+import { attemptKg, getLiftsForSport } from "../../logic/sport";
+import { getString, localizeFlight, localizeLift } from "../../logic/strings";
 import { kg2lbs, displayNumber, displayWeight } from "../../logic/units";
 
-import { Entry, Flight, Language, Lift } from "../../types/dataTypes";
+import { Entry, Flight, Language, Lift, Sport } from "../../types/dataTypes";
 import { GlobalState } from "../../types/stateTypes";
 import { checkExhausted } from "../../types/utils";
 
 import styles from "./OneFlightOrder.module.scss";
 
-type Column =
-  | "SquatName"
-  | "SquatKg"
-  | "SquatLbs"
-  | "BenchSeparator"
-  | "BenchName"
-  | "BenchKg"
-  | "BenchLbs"
-  | "DeadliftSeparator"
-  | "DeadliftName"
-  | "DeadliftKg"
-  | "DeadliftLbs";
+type ColumnKind = "Separator" | "Name" | "Kg" | "Lbs";
+
+type Column = {
+  kind: ColumnKind;
+  lift: Lift;
+};
 
 interface OwnProps {
   flight: Flight;
@@ -57,6 +52,7 @@ interface OwnProps {
 interface StateProps {
   inKg: boolean;
   showAlternateUnits: boolean;
+  sport: Sport;
   language: Language;
 }
 
@@ -75,32 +71,31 @@ class OneFlightOrder extends React.Component<Props> {
     return orderEntriesByAttempt(entriesForLift, fieldKg, 1);
   };
 
-  getColumnHeader(column: Column, language: Language): string {
-    switch (column) {
-      case "SquatName":
+  getLiftHeader(lift: Lift, language: Language): string {
+    switch (lift) {
+      case "S":
         return getString("flight-order.squat-column-header", language);
-      case "SquatKg":
-        return getString("flight-order.kilograms-header", language);
-      case "SquatLbs":
-        return getString("flight-order.pounds-header", language);
-      case "BenchSeparator":
-        return "";
-      case "BenchName":
+      case "B":
         return getString("flight-order.bench-column-header", language);
-      case "BenchKg":
-        return getString("flight-order.kilograms-header", language);
-      case "BenchLbs":
-        return getString("flight-order.pounds-header", language);
-      case "DeadliftSeparator":
-        return "";
-      case "DeadliftName":
+      case "D":
         return getString("flight-order.deadlift-column-header", language);
-      case "DeadliftKg":
+      default:
+        return localizeLift(lift, language);
+    }
+  }
+
+  getColumnHeader(column: Column, language: Language): string {
+    switch (column.kind) {
+      case "Separator":
+        return "";
+      case "Name":
+        return this.getLiftHeader(column.lift, language);
+      case "Kg":
         return getString("flight-order.kilograms-header", language);
-      case "DeadliftLbs":
+      case "Lbs":
         return getString("flight-order.pounds-header", language);
       default:
-        checkExhausted(column);
+        checkExhausted(column.kind);
         return "";
     }
   }
@@ -112,43 +107,30 @@ class OneFlightOrder extends React.Component<Props> {
   render() {
     const language = this.props.language;
 
-    const bySquat = this.getOrderBy("S");
-    const byBench = this.getOrderBy("B");
-    const byDeadlift = this.getOrderBy("D");
+    // Lifters in order of their first attempt, for each lift that anyone declared.
+    const orderByLift = new Map<Lift, Array<Entry>>();
+    for (const lift of getLiftsForSport(this.props.sport)) {
+      const ordered = this.getOrderBy(lift);
+      if (ordered.length !== 0) {
+        orderByLift.set(lift, ordered);
+      }
+    }
 
-    const hasSquat = bySquat.length !== 0;
-    const hasBench = byBench.length !== 0;
-    const hasDeadlift = byDeadlift.length !== 0;
-
-    const maxRows = Math.max(bySquat.length, byBench.length, byDeadlift.length);
+    let maxRows = 0;
+    for (const ordered of orderByLift.values()) {
+      maxRows = Math.max(maxRows, ordered.length);
+    }
 
     // Figure out what columns to render, and in which order.
     const columns: Array<Column> = [];
-    if (hasSquat) {
-      columns.push("SquatName");
-      columns.push(this.props.inKg ? "SquatKg" : "SquatLbs");
+    for (const lift of orderByLift.keys()) {
+      if (columns.length > 0) {
+        columns.push({ kind: "Separator", lift });
+      }
+      columns.push({ kind: "Name", lift });
+      columns.push({ kind: this.props.inKg ? "Kg" : "Lbs", lift });
       if (this.props.showAlternateUnits) {
-        columns.push(this.props.inKg ? "SquatLbs" : "SquatKg");
-      }
-    }
-    if (hasBench) {
-      if (hasSquat) {
-        columns.push("BenchSeparator");
-      }
-      columns.push("BenchName");
-      columns.push(this.props.inKg ? "BenchKg" : "BenchLbs");
-      if (this.props.showAlternateUnits) {
-        columns.push(this.props.inKg ? "BenchLbs" : "BenchKg");
-      }
-    }
-    if (hasDeadlift) {
-      if (hasSquat || hasBench) {
-        columns.push("DeadliftSeparator");
-      }
-      columns.push("DeadliftName");
-      columns.push(this.props.inKg ? "DeadliftKg" : "DeadliftLbs");
-      if (this.props.showAlternateUnits) {
-        columns.push(this.props.inKg ? "DeadliftLbs" : "DeadliftKg");
+        columns.push({ kind: this.props.inKg ? "Lbs" : "Kg", lift });
       }
     }
 
@@ -159,81 +141,35 @@ class OneFlightOrder extends React.Component<Props> {
 
       for (let j = 0; j < columns.length; ++j) {
         const column = columns[j];
-        const key: string = column + String(i);
+        const key: string = column.kind + column.lift + String(i);
+        const ordered = orderByLift.get(column.lift) ?? [];
+        const entry: Entry | undefined = ordered[i];
 
         let content: string = "";
         let className = undefined;
 
-        switch (column) {
-          case "SquatName": {
-            if (i < bySquat.length) {
-              const entry = bySquat[i];
-              content = this.renderName(i, entry, language);
-            }
-            break;
-          }
-          case "SquatKg": {
-            if (i < bySquat.length) {
-              const entry = bySquat[i];
-              content = displayWeight(entry.squatKg[0], language);
-            }
-            break;
-          }
-          case "SquatLbs": {
-            if (i < bySquat.length) {
-              const entry = bySquat[i];
-              content = displayWeight(kg2lbs(entry.squatKg[0]), language);
-            }
-            break;
-          }
-          case "BenchSeparator":
+        switch (column.kind) {
+          case "Separator":
             className = styles.leftDivider;
             break;
-          case "BenchName": {
-            if (i < byBench.length) {
-              const entry = byBench[i];
-              content = this.renderName(i, entry, language);
+          case "Name":
+            if (entry) content = this.renderName(i, entry, language);
+            break;
+          case "Kg":
+            if (entry) {
+              const weightKg = attemptKg(entry[liftToAttemptFieldName(column.lift)][0]);
+              content = displayWeight(weightKg, language);
             }
             break;
-          }
-          case "BenchKg": {
-            if (i < byBench.length) {
-              const entry = byBench[i];
-              content = displayWeight(entry.benchKg[0], language);
+          case "Lbs":
+            if (entry) {
+              const weightKg = attemptKg(entry[liftToAttemptFieldName(column.lift)][0]);
+              content = displayWeight(kg2lbs(weightKg), language);
             }
             break;
-          }
-          case "BenchLbs": {
-            if (i < byBench.length) {
-              const entry = byBench[i];
-              content = displayWeight(kg2lbs(entry.benchKg[0]), language);
-            }
+          default:
+            checkExhausted(column.kind);
             break;
-          }
-          case "DeadliftSeparator":
-            className = styles.leftDivider;
-            break;
-          case "DeadliftName": {
-            if (i < byDeadlift.length) {
-              const entry = byDeadlift[i];
-              content = this.renderName(i, entry, language);
-            }
-            break;
-          }
-          case "DeadliftKg": {
-            if (i < byDeadlift.length) {
-              const entry = byDeadlift[i];
-              content = displayWeight(entry.deadliftKg[0], language);
-            }
-            break;
-          }
-          case "DeadliftLbs": {
-            if (i < byDeadlift.length) {
-              const entry = byDeadlift[i];
-              content = displayWeight(kg2lbs(entry.deadliftKg[0]), language);
-            }
-            break;
-          }
         }
 
         builder.push(
@@ -251,7 +187,7 @@ class OneFlightOrder extends React.Component<Props> {
     for (let i = 0; i < columns.length; ++i) {
       const column = columns[i];
       const title = this.getColumnHeader(column, this.props.language);
-      header.push(<th key={column}>{title}</th>);
+      header.push(<th key={column.kind + column.lift}>{title}</th>);
     }
 
     return (
@@ -280,6 +216,7 @@ const mapStateToProps = (state: GlobalState): StateProps => {
   return {
     inKg: state.meet.inKg,
     showAlternateUnits: state.meet.showAlternateUnits,
+    sport: state.meet.sport,
     language: state.language,
   };
 };

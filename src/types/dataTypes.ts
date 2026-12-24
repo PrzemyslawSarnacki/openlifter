@@ -23,7 +23,31 @@ export type Language = keyof typeof translations;
 export type TranslationId = keyof typeof translations.en;
 
 export type Equipment = "Bare" | "Sleeves" | "Wraps" | "Single-ply" | "Multi-ply" | "Unlimited";
-export type Event = "S" | "B" | "D" | "SB" | "SD" | "BD" | "SBD";
+// The sport of the meet. OpenLifter runs both powerlifting meets
+// (Squat, Bench, Deadlift) and streetlifting meets (Muscle-up, Pull-up, Dips, Squat).
+export type Sport = "powerlifting" | "streetlifting";
+
+// Events are the lifts contested, written in the sport's lifting order.
+// Lift codes: S=Squat, B=Bench, D=Deadlift, M=Muscle-up, P=Pull-up, I=Dips.
+// Dips use "I" because "D" already means Deadlift. Exports translate it back
+// to the federation's own letter (OpenStreetlifting uses "D").
+export type PowerliftingEvent = "S" | "B" | "D" | "SB" | "SD" | "BD" | "SBD";
+export type StreetliftingEvent =
+  | "M"
+  | "P"
+  | "I"
+  | "MP"
+  | "MI"
+  | "MS"
+  | "PI"
+  | "PS"
+  | "IS"
+  | "MPI"
+  | "MPS"
+  | "MIS"
+  | "PIS"
+  | "MPIS";
+export type Event = PowerliftingEvent | StreetliftingEvent;
 export type Flight = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" | "N" | "O" | "P";
 export type Formula =
   | "AH"
@@ -36,10 +60,13 @@ export type Formula =
   | "Reshel"
   | "Schwartz/Malone"
   | "Total"
+  | "RIS 2024"
+  | "RIS 2025"
+  | "RIS 2026"
   | "Wilks"
   | "Wilks2020";
 export type AgeCoefficients = "None" | "FosterMcCulloch";
-export type Lift = "S" | "B" | "D";
+export type Lift = "S" | "B" | "D" | "M" | "P" | "I";
 
 // Mx (pronounced "Muks" or "Miks") is an honorific that does not indicate gender.
 //
@@ -53,10 +80,16 @@ export type LiftStatus =
   | 1; // Success.
 
 // Used for mapping Lift -> entry[fieldKg].
-export type FieldKg = "squatKg" | "benchKg" | "deadliftKg";
+export type FieldKg = "squatKg" | "benchKg" | "deadliftKg" | "muscleupKg" | "pullupKg" | "dipsKg";
 
 // Used for mapping Lift -> entry[fieldStatus].
-export type FieldStatus = "squatStatus" | "benchStatus" | "deadliftStatus";
+export type FieldStatus =
+  | "squatStatus"
+  | "benchStatus"
+  | "deadliftStatus"
+  | "muscleupStatus"
+  | "pullupStatus"
+  | "dipsStatus";
 
 export type Entry = {
   id: number;
@@ -89,6 +122,15 @@ export type Entry = {
   squatStatus: Array<LiftStatus>;
   benchStatus: Array<LiftStatus>;
   deadliftStatus: Array<LiftStatus>;
+
+  // Streetlifting lifts. The streetlifting squat uses squatKg/squatStatus.
+  // Weights are the weight added to the lifter's bodyweight.
+  muscleupKg: Array<number>;
+  pullupKg: Array<number>;
+  dipsKg: Array<number>;
+  muscleupStatus: Array<LiftStatus>;
+  pullupStatus: Array<LiftStatus>;
+  dipsStatus: Array<LiftStatus>;
 };
 
 // Represents a plate in the configuration.

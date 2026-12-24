@@ -232,23 +232,29 @@ class RandomizeRegistrationButton extends React.Component<Props> {
       // Generate random events, making most lifters SBD.
       // ==========================================
       const events: Event[] = [];
-      if (Math.random() < 0.5) {
-        events.push("SBD");
-      }
-      if (Math.random() < 0.1) {
-        events.push("BD");
-      }
-      if (Math.random() < 0.1) {
-        events.push("S");
-      }
-      if (Math.random() < 0.1) {
-        events.push("B");
-      }
-      if (Math.random() < 0.1) {
-        events.push("D");
-      }
-      if (events.length === 0) {
-        events.push("SBD");
+      const isStreetlifting = this.props.meet.sport === "streetlifting";
+      if (isStreetlifting) {
+        // Most streetlifters do all four lifts; some only pull-ups and dips.
+        events.push(Math.random() < 0.8 ? "MPIS" : "PI");
+      } else {
+        if (Math.random() < 0.5) {
+          events.push("SBD");
+        }
+        if (Math.random() < 0.1) {
+          events.push("BD");
+        }
+        if (Math.random() < 0.1) {
+          events.push("S");
+        }
+        if (Math.random() < 0.1) {
+          events.push("B");
+        }
+        if (Math.random() < 0.1) {
+          events.push("D");
+        }
+        if (events.length === 0) {
+          events.push("SBD");
+        }
       }
 
       // Generate random equipment, making most lifters SBD,
@@ -264,7 +270,9 @@ class RandomizeRegistrationButton extends React.Component<Props> {
 
       const equipmentSelect = Math.random();
       let equipment: Equipment = "Sleeves";
-      if (equipmentSelect < 0.7) {
+      if (isStreetlifting) {
+        equipment = "Bare";
+      } else if (equipmentSelect < 0.7) {
         // Nothing, sleeves default case.
       } else if (equipmentSelect < 0.9) {
         if (hasSquat) {

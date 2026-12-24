@@ -90,7 +90,7 @@ class RegistrationView extends React.Component<Props, InternalState> {
   }
 
   handleDownloadCsvTemplateClick = () => {
-    const text = makeExampleRegistrationsCsv(this.props.global.language);
+    const text = makeExampleRegistrationsCsv(this.props.global.language, this.props.global.meet.sport);
     const blob = new Blob([text], { type: "application/text;charset=utf-8" });
     const filename = getString("import.template-filename", this.props.global.language) + ".csv";
     saveAs(blob, filename);

@@ -18,7 +18,7 @@
 
 // Defines shared types produced by Redux actions.
 
-import { Entry, Flight, Formula, Language, Lift, Sex } from "./dataTypes";
+import { Entry, Flight, Formula, Language, Lift, Sex, Sport } from "./dataTypes";
 import { GlobalState, MeetState, LiftingState } from "./stateTypes";
 
 //////////////////////////////////////////////////////////
@@ -42,6 +42,11 @@ export interface ChangeLanguageAction {
 //////////////////////////////////////////////////////////
 // MeetSetup Actions.
 //////////////////////////////////////////////////////////
+
+export interface SetSportAction {
+  readonly type: "SET_SPORT";
+  readonly sport: Sport;
+}
 
 export interface SetMeetNameAction {
   readonly type: "SET_MEET_NAME";
@@ -109,6 +114,7 @@ export interface UpdateMeetAction {
 }
 
 export type MeetSetupAction =
+  | SetSportAction
   | SetMeetNameAction
   | SetFormulaAction
   | SetFederationAction

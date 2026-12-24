@@ -72,6 +72,14 @@ div.rackInfo {
   padding: 0px;
 }
 
+// Styling for the chain of a dip belt, from which plates hang.
+div.chain {
+  width: $plate-width;
+  height: 4%;
+  margin-right: $plate-margin-right;
+  background: repeating-linear-gradient(90deg, #777777 0px, #777777 6px, transparent 6px, transparent 9px);
+}
+
 // Styling for the bar.
 div.bar {
   width: $plate-width;

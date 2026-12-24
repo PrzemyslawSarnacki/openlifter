@@ -26,8 +26,9 @@ import Form from "react-bootstrap/Form";
 import { liftToAttemptFieldName, liftToStatusFieldName } from "../../logic/entry";
 import { enterAttempt } from "../../actions/liftingActions";
 import { kg2lbs, lbs2kg, string2number, displayWeight } from "../../logic/units";
+import { attemptKg, isAttemptDeclared, toStoredAttemptKg } from "../../logic/sport";
 
-import { Entry, Language, Lift, Validation } from "../../types/dataTypes";
+import { Entry, Language, Lift, Sport, Validation } from "../../types/dataTypes";
 import { GlobalState } from "../../types/stateTypes";
 
 import styles from "./LiftingTable.module.scss";
@@ -35,6 +36,7 @@ import { Dispatch } from "redux";
 
 interface StateProps {
   inKg: boolean;
+  sport: Sport;
   language: Language;
 }
 
@@ -69,8 +71,9 @@ class AttemptInput extends React.Component<Props, InternalState> {
     const weightKg: number = this.props.entry[fieldKg][this.props.attemptOneIndexed - 1];
 
     let weightStr = "";
-    if (weightKg !== 0) {
-      weightStr = displayWeight(this.props.inKg ? weightKg : kg2lbs(weightKg), this.props.language);
+    if (isAttemptDeclared(weightKg)) {
+      const realKg = attemptKg(weightKg);
+      weightStr = displayWeight(this.props.inKg ? realKg : kg2lbs(realKg), this.props.language);
     }
 
     this.state = {
@@ -95,7 +98,8 @@ class AttemptInput extends React.Component<Props, InternalState> {
 
     // The bar weight must be monotonically increasing between attempts.
     if (this.props.attemptOneIndexed > 1) {
-      const asKg = this.props.inKg ? asNumber : lbs2kg(asNumber);
+      // Compare in stored form, so a 0 matches a previous bodyweight attempt.
+      const asKg = toStoredAttemptKg(this.props.lift, this.props.inKg ? asNumber : lbs2kg(asNumber));
 
       const entry = this.props.entry;
       const fieldKg = liftToAttemptFieldName(this.props.lift);
@@ -122,7 +126,9 @@ class AttemptInput extends React.Component<Props, InternalState> {
       }
     }
 
-    if (asNumber % 2.5 !== 0) return "warning";
+    // Streetlifting loads in finer increments than powerlifting.
+    const increment = this.props.sport === "streetlifting" ? 0.25 : 2.5;
+    if (asNumber % increment !== 0) return "warning";
     return null;
   };
 
@@ -155,7 +161,13 @@ class AttemptInput extends React.Component<Props, InternalState> {
     const lift = this.props.lift;
     const attemptOneIndexed = this.props.attemptOneIndexed;
     const asNumber = string2number(this.state.value);
-    const weightKg = this.props.inKg ? asNumber : lbs2kg(asNumber);
+    let weightKg = this.props.inKg ? asNumber : lbs2kg(asNumber);
+
+    // An empty field clears the attempt, while a typed 0 declares a bodyweight
+    // attempt on lifts that allow one.
+    if (this.state.value.trim() !== "") {
+      weightKg = toStoredAttemptKg(lift, weightKg);
+    }
 
     this.props.enterAttempt(entryId, lift, attemptOneIndexed, weightKg);
     this.setState({ lastGoodValue: this.state.value });
@@ -187,6 +199,7 @@ class AttemptInput extends React.Component<Props, InternalState> {
 
 const mapStateToProps = (state: GlobalState): StateProps => ({
   inKg: state.meet.inKg,
+  sport: state.meet.sport,
   language: state.language,
 });
 

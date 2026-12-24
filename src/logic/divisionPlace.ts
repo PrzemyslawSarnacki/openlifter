@@ -23,7 +23,14 @@
 // that allowed for maximum code reuse between the Rankings and Lifting pages,
 // which have slightly different needs.
 
-import { getProjectedEventTotalKg, getFinalEventTotalKg, liftToAttemptFieldName } from "./entry";
+import {
+  getProjectedEventTotalKg,
+  getFinalEventTotalKg,
+  hasGoodLift,
+  liftToAttemptFieldName,
+  liftToStatusFieldName,
+} from "./entry";
+import { getEventSortOrder as getEventSortOrderForSports, getLiftsInEvent } from "./sport";
 import { compareEntriesByAttempt } from "./liftingOrder";
 import { getWeightClassStr } from "../reducers/meetReducer";
 
@@ -66,30 +73,15 @@ const keyToCategory = (key: string): Category => {
 //
 // Lifters have already been checked to have a non-zero total.
 const getLastSuccessfulLift = (event: Event, entry: Entry): Lift => {
-  // Iterate backwards over the Event types.
-  for (let i = event.length - 1; i >= 0; --i) {
-    const lift = event[i];
-    switch (lift) {
-      case "S":
-        if (entry.squatStatus.includes(1)) {
-          return "S";
-        }
-        break;
-      case "B":
-        if (entry.benchStatus.includes(1)) {
-          return "B";
-        }
-        break;
-      case "D":
-        if (entry.deadliftStatus.includes(1)) {
-          return "D";
-        }
-        break;
-      default:
-        return "S";
+  // Iterate backwards over the lifts of the Event, which are in lifting order.
+  const lifts = getLiftsInEvent(event);
+  for (let i = lifts.length - 1; i >= 0; --i) {
+    const lift = lifts[i];
+    if (entry[liftToStatusFieldName(lift)].includes(1)) {
+      return lift;
     }
   }
-  return "S";
+  return lifts[0];
 };
 
 // Helper function for sortByPlaceInCategory().
@@ -100,21 +92,7 @@ const getLastSuccessfulLift = (event: Event, entry: Entry): Lift => {
 // The caller already knows that a successful attempt was made, since it
 // passed getLastSuccessfulLift().
 const getLastSuccessfulAttempt = (lift: Lift, entry: Entry): number => {
-  let statuses = null;
-  switch (lift) {
-    case "S":
-      statuses = entry.squatStatus;
-      break;
-    case "B":
-      statuses = entry.benchStatus;
-      break;
-    case "D":
-      statuses = entry.deadliftStatus;
-      break;
-    default:
-      checkExhausted(lift);
-      return 0;
-  }
+  const statuses = entry[liftToStatusFieldName(lift)];
 
   // Consider only the first three attempts, in reverse.
   for (let i = 2; i >= 0; --i) {
@@ -159,9 +137,11 @@ const sortByPlaceInCategory = (
     // If totals are equal, sort by Bodyweight, lower sorting lower.
     if (a.bodyweightKg !== b.bodyweightKg) return a.bodyweightKg - b.bodyweightKg;
 
-    // If totals are zero, neither lifter took a successful attempt,
-    // so just sort arbitrarily by name.
-    if (aTotal === 0) {
+    // If neither lifter took a successful attempt, just sort arbitrarily by name.
+    // A streetlifting total can be 0kg with bodyweight-only lifts, so this
+    // checks for a good lift rather than comparing the total against zero.
+    const aHasGoodLift = getLiftsInEvent(event).some((lift) => hasGoodLift(a, lift));
+    if (aTotal === 0 && !aHasGoodLift) {
       if (a.name < b.name) return -1;
       if (a.name > b.name) return 1;
       return 0;
@@ -178,11 +158,12 @@ const sortByPlaceInCategory = (
     // against zero above.
     //
     // Case 1: If the lifters' last successful lifts were for different Lifts,
-    //         then the lifter with the earlier lift in SBD order wins.
+    //         then the lifter with the earlier lift in lifting order wins.
+    //         Events list their lifts in lifting order, like "SBD" or "MPIS".
     const aLastSuccessfulLift = getLastSuccessfulLift(event, a);
     const bLastSuccessfulLift = getLastSuccessfulLift(event, b);
-    const aLastSuccessfulLiftIndex = ["S", "B", "D"].indexOf(aLastSuccessfulLift);
-    const bLastSuccessfulLiftIndex = ["S", "B", "D"].indexOf(bLastSuccessfulLift);
+    const aLastSuccessfulLiftIndex = event.indexOf(aLastSuccessfulLift);
+    const bLastSuccessfulLiftIndex = event.indexOf(bLastSuccessfulLift);
     if (aLastSuccessfulLiftIndex !== bLastSuccessfulLiftIndex) {
       return aLastSuccessfulLiftIndex - bLastSuccessfulLiftIndex;
     }
@@ -207,7 +188,7 @@ const sortByPlaceInCategory = (
 
 // Determines the sort order by Event.
 const getEventSortOrder = (ev: Event): number => {
-  return ["SBD", "BD", "SB", "SD", "S", "B", "D"].indexOf(ev);
+  return getEventSortOrderForSports(ev);
 };
 
 // Determines the sort order by Equipment.

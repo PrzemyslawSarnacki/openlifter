@@ -40,13 +40,14 @@ import BarAndCollarsWeightKg from "./BarAndCollarsWeightKg";
 import Plates from "./Plates";
 import YesNoButton from "../common/YesNoButton";
 
-import { getString } from "../../logic/strings";
-import { updateMeet, setInKg } from "../../actions/meetSetupActions";
+import { getString, localizeFormula, localizeSport } from "../../logic/strings";
+import { getFormulasForSport, getLiftsForSport } from "../../logic/sport";
+import { updateMeet, setInKg, setSport } from "../../actions/meetSetupActions";
 
 import { GlobalState, MeetState } from "../../types/stateTypes";
 import { Dispatch } from "redux";
-import { assertString, assertFormula, assertAgeCoefficients } from "../../types/utils";
-import { Language, Validation } from "../../types/dataTypes";
+import { assertString, assertFormula, assertAgeCoefficients, assertSport } from "../../types/utils";
+import { Language, Sport, Validation } from "../../types/dataTypes";
 
 interface StateProps {
   meet: MeetState;
@@ -54,6 +55,7 @@ interface StateProps {
 }
 
 interface DispatchProps {
+  setSport: (sport: Sport) => void;
   setMeetName: (name: string) => void;
   setCountry: (country: string) => void;
   setState: (state: string) => void;
@@ -111,18 +113,8 @@ class MeetSetup extends React.Component<Props, InternalState> {
     const stringWomensClasses = getString("meet-setup.label-classes-women", language);
     const stringMxClasses = getString("meet-setup.label-classes-mx", language);
     const stringTotalRounding = getString("meet-setup.label-round-attempts-in-total", language);
-    const stringAH = getString("formula.ah", language);
-    const stringBodyweightMultiple = getString("formula.bodyweight-multiple", language);
-    const stringDots = getString("formula.dots", language);
-    const stringGlossbrenner = getString("formula.glossbrenner", language);
-    const stringIPFGLPoints = getString("formula.ipf-gl-points", language);
-    const stringIPFPoints = getString("formula.ipf-points", language);
-    const stringNASAPoints = getString("formula.nasa-points", language);
-    const stringReshel = getString("formula.reshel", language);
-    const stringSchwartzMalone = getString("formula.schwartz-malone", language);
-    const stringTotal = getString("formula.total", language);
-    const stringWilks = getString("formula.wilks", language);
-    const stringWilks2020 = getString("formula.wilks2020", language);
+    const sport = this.props.meet.sport;
+    const isPowerlifting = sport === "powerlifting";
     const stringNone = getString("age-coefficients.none", language);
     const stringFosterMcCulloch = getString("age-coefficients.foster-mcculloch", language);
     const stringNo = getString("common.response-no", language);
@@ -140,6 +132,27 @@ class MeetSetup extends React.Component<Props, InternalState> {
                 <FormattedMessage id="meet-setup.header-sanction-info" defaultMessage="Sanction Information" />
               </Card.Header>
               <Card.Body>
+                <FormGroup>
+                  <Form.Label>
+                    <FormattedMessage id="meet-setup.sport" defaultMessage="Sport" />
+                  </Form.Label>
+                  <FormControl
+                    as="select"
+                    value={sport}
+                    onChange={(e: React.BaseSyntheticEvent) => {
+                      const value = e.currentTarget.value;
+                      if (assertString(value) && assertSport(value)) {
+                        this.props.setSport(value);
+                        // Re-render the rules, which the sport's defaults replaced.
+                        this.setState({ ticker: this.state.ticker + 1 });
+                      }
+                    }}
+                    className="custom-select"
+                  >
+                    <option value="powerlifting">{localizeSport("powerlifting", language)}</option>
+                    <option value="streetlifting">{localizeSport("streetlifting", language)}</option>
+                  </FormControl>
+                </FormGroup>
                 <ValidatedInput
                   label={stringMeetName}
                   placeholder={stringMeetName}
@@ -193,7 +206,7 @@ class MeetSetup extends React.Component<Props, InternalState> {
                 <FormattedMessage id="meet-setup.header-rules" defaultMessage="Competition Rules" />
               </Card.Header>
               <Card.Body>
-                <AutoFillRules onChange={() => this.setState({ ticker: this.state.ticker + 1 })} />
+                {isPowerlifting && <AutoFillRules onChange={() => this.setState({ ticker: this.state.ticker + 1 })} />}
                 <DivisionSelect key={this.state.ticker + "-divselect"} />
                 <WeightClassesSelect sex="M" label={stringMensClasses} key={this.state.ticker + "-M"} />
                 <WeightClassesSelect sex="F" label={stringWomensClasses} key={this.state.ticker + "-F"} />
@@ -209,18 +222,11 @@ class MeetSetup extends React.Component<Props, InternalState> {
                     onChange={this.props.setFormula}
                     className="custom-select"
                   >
-                    <option value="AH">{stringAH}</option>
-                    <option value="Bodyweight Multiple">{stringBodyweightMultiple}</option>
-                    <option value="Dots">{stringDots}</option>
-                    <option value="Glossbrenner">{stringGlossbrenner}</option>
-                    <option value="IPF GL Points">{stringIPFGLPoints}</option>
-                    <option value="IPF Points">{stringIPFPoints}</option>
-                    <option value="NASA Points">{stringNASAPoints}</option>
-                    <option value="Reshel">{stringReshel}</option>
-                    <option value="Schwartz/Malone">{stringSchwartzMalone}</option>
-                    <option value="Total">{stringTotal}</option>
-                    <option value="Wilks">{stringWilks}</option>
-                    <option value="Wilks2020">{stringWilks2020}</option>
+                    {getFormulasForSport(sport).map((formula) => (
+                      <option key={formula} value={formula}>
+                        {localizeFormula(formula, language)}
+                      </option>
+                    ))}
                   </FormControl>
                 </FormGroup>
 
@@ -246,35 +252,39 @@ class MeetSetup extends React.Component<Props, InternalState> {
                   </FormControl>
                 </FormGroup>
 
-                <FormGroup key={this.state.ticker + "-sleeves-wraps"}>
-                  <YesNoButton
-                    label={
-                      <FormattedMessage
-                        id="meet-setup.combine-sleeves-wraps"
-                        defaultMessage="Should Sleeves and Wraps be combined for placing?"
+                {isPowerlifting && (
+                  <>
+                    <FormGroup key={this.state.ticker + "-sleeves-wraps"}>
+                      <YesNoButton
+                        label={
+                          <FormattedMessage
+                            id="meet-setup.combine-sleeves-wraps"
+                            defaultMessage="Should Sleeves and Wraps be combined for placing?"
+                          />
+                        }
+                        value={this.props.meet.combineSleevesAndWraps}
+                        setValue={this.props.setCombineSleevesAndWraps}
+                        yes={stringYes}
+                        no={stringNo}
                       />
-                    }
-                    value={this.props.meet.combineSleevesAndWraps}
-                    setValue={this.props.setCombineSleevesAndWraps}
-                    yes={stringYes}
-                    no={stringNo}
-                  />
-                </FormGroup>
+                    </FormGroup>
 
-                <FormGroup key={this.state.ticker + "-single-multi"}>
-                  <YesNoButton
-                    label={
-                      <FormattedMessage
-                        id="meet-setup.combine-single-multi"
-                        defaultMessage="Should Single-ply and Multi-ply be combined for placing?"
+                    <FormGroup key={this.state.ticker + "-single-multi"}>
+                      <YesNoButton
+                        label={
+                          <FormattedMessage
+                            id="meet-setup.combine-single-multi"
+                            defaultMessage="Should Single-ply and Multi-ply be combined for placing?"
+                          />
+                        }
+                        value={this.props.meet.combineSingleAndMulti}
+                        setValue={this.props.setCombineSingleAndMulti}
+                        yes={stringYes}
+                        no={stringNo}
                       />
-                    }
-                    value={this.props.meet.combineSingleAndMulti}
-                    setValue={this.props.setCombineSingleAndMulti}
-                    yes={stringYes}
-                    no={stringNo}
-                  />
-                </FormGroup>
+                    </FormGroup>
+                  </>
+                )}
 
                 <FormGroup key={this.state.ticker + "-4th-attempts"}>
                   <YesNoButton
@@ -333,9 +343,9 @@ class MeetSetup extends React.Component<Props, InternalState> {
                     no={stringNo}
                   />
                 </FormGroup>
-                <BarAndCollarsWeightKg key={"S" + inKg} lift="S" />
-                <BarAndCollarsWeightKg key={"B" + inKg} lift="B" />
-                <BarAndCollarsWeightKg key={"D" + inKg} lift="D" />
+                {getLiftsForSport(sport).map((lift) => (
+                  <BarAndCollarsWeightKg key={lift + inKg} lift={lift} />
+                ))}
                 <Plates />
               </Card.Body>
             </Card>
@@ -352,6 +362,7 @@ const mapStateToProps = (state: GlobalState): StateProps => ({
 });
 
 const mapDispatchToProps = (dispatch: Dispatch): DispatchProps => ({
+  setSport: (sport: Sport) => dispatch(setSport(sport)),
   setMeetName: (name: string) => dispatch(updateMeet({ name: name })),
   setCountry: (country: string) => dispatch(updateMeet({ country: country })),
   setState: (state: string) => dispatch(updateMeet({ state: state })),

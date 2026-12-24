@@ -30,11 +30,16 @@ const safeKg2Lbs = (kg: number): number => {
 
 // Returns a list of plate weights in loading order.
 // Any unloadable remainder is reported as a final number with a negative value.
+//
+// For a bar, the list is the plates on one side. For a dip belt (isBelt), the
+// plates all hang from one chain, so the list is every plate, and each
+// configured pair provides two single plates.
 export const selectPlates = (
   loadingKg: number,
   barAndCollarsWeightKg: number,
   plates: ReadonlyArray<Plate>,
   inKg: boolean,
+  isBelt: boolean = false,
 ): Array<LoadedPlate> => {
   // Flow doesn't like it when arguments get redefined.
   let loadingAny = loadingKg;
@@ -53,14 +58,14 @@ export const selectPlates = (
     return b.weightKg - a.weightKg;
   });
 
-  let sideWeightKg = (loadingAny - barAndCollarsWeightAny) / 2;
+  let sideWeightKg = (loadingAny - barAndCollarsWeightAny) / (isBelt ? 1 : 2);
   const loading: Array<LoadedPlate> = [];
 
   // Run through each plate in order, applying as many of that plate as will fit.
   for (let i = 0; i < sortedPlates.length; i++) {
     const weightKg = sortedPlates[i].weightKg;
     const color = sortedPlates[i].color;
-    let pairCount = sortedPlates[i].pairCount;
+    let pairCount = sortedPlates[i].pairCount * (isBelt ? 2 : 1);
     while (pairCount > 0 && weightKg <= sideWeightKg) {
       pairCount--;
       sideWeightKg -= weightKg;

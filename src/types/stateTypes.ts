@@ -21,7 +21,7 @@
 // Because the Redux store is immutable, all types are internally prefixed
 // with the "readonly " covariant type, which makes them immutable.
 
-import { Entry, Flight, Formula, Language, Lift, Plate, AgeCoefficients } from "./dataTypes";
+import { Entry, Flight, Formula, Language, Lift, Plate, AgeCoefficients, Sport } from "./dataTypes";
 
 export type VersionsState = {
   readonly stateVersion: string;
@@ -30,6 +30,7 @@ export type VersionsState = {
 
 export type MeetState = {
   // Sanction Information.
+  readonly sport: Sport;
   readonly name: string;
   readonly country: string;
   readonly state: string;
@@ -56,6 +57,12 @@ export type MeetState = {
   readonly squatBarAndCollarsWeightKg: number;
   readonly benchBarAndCollarsWeightKg: number;
   readonly deadliftBarAndCollarsWeightKg: number;
+
+  // Streetlifting: weight of the dip belt and chain for each belt lift.
+  // Plates are hung from the belt, so these play the role of the bar.
+  readonly muscleupBeltWeightKg: number;
+  readonly pullupBeltWeightKg: number;
+  readonly dipsBeltWeightKg: number;
   readonly plates: ReadonlyArray<Readonly<Plate>>;
   readonly showAlternateUnits: boolean;
 };

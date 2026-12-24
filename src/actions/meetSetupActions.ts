@@ -17,6 +17,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import {
+  SetSportAction,
   SetMeetNameAction,
   SetFormulaAction,
   SetFederationAction,
@@ -30,8 +31,16 @@ import {
   SetPlateConfigAction,
   UpdateMeetAction,
 } from "../types/actionTypes";
-import { Formula, Lift, Sex } from "../types/dataTypes";
+import { Formula, Lift, Sex, Sport } from "../types/dataTypes";
 import { MeetState } from "../types/stateTypes";
+
+// Switches the meet between sports, resetting the rules to the sport's defaults.
+export const setSport = (sport: Sport): SetSportAction => {
+  return {
+    type: "SET_SPORT",
+    sport,
+  };
+};
 
 export const setMeetName = (name: string): SetMeetNameAction => {
   return {

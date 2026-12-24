@@ -18,6 +18,7 @@
 
 // The parent component of the Results page, contained by the ResultsContainer.
 
+import { migrateState } from "../../logic/migrate";
 import React from "react";
 import { connect } from "react-redux";
 import { FormattedMessage } from "react-intl";
@@ -39,6 +40,7 @@ import { liftingPresentOnPlatform, getWhetherPlatformsHaveLifted } from "../../l
 import { getString } from "../../logic/strings";
 import { exportAsOplCsv } from "../../logic/export/oplcsv";
 import { exportAsUSAPLCsv } from "../../logic/export/usapl";
+import { exportAsOpenStreetlifting } from "../../logic/export/openstreetlifting";
 
 import { Entry, Language } from "../../types/dataTypes";
 import { GlobalState } from "../../types/stateTypes";
@@ -79,6 +81,9 @@ interface InternalState {
   by: ResultsBy;
   // Controls the ErrorModal popup. Shown when error !== "".
   error: string;
+
+  // Warnings from the last export, shown in a popup when non-empty.
+  exportWarnings: string;
 }
 
 // FIXME: Unfortunate use of globals :/ I don't have a better idea.
@@ -105,6 +110,7 @@ class ResultsView extends React.Component<Props, InternalState> {
       day: 0, // Meaning "all". Flow complained about mixing numbers and strings.
       by: "Division",
       error: "",
+      exportWarnings: "",
     };
   }
 
@@ -167,6 +173,18 @@ class ResultsView extends React.Component<Props, InternalState> {
     saveAs(blob, meetname + ".USAPL.csv");
   };
 
+  handleExportAsOpenStreetliftingClick = () => {
+    // OpenStreetlifting stores each competition as a folder holding exactly
+    // these two files, so they keep their archive names.
+    const { competitionToml, entriesCsv, warnings } = exportAsOpenStreetlifting(this.props.global);
+    saveAs(new Blob([competitionToml], { type: "application/toml;charset=utf-8" }), "competition.toml");
+    saveAs(new Blob([entriesCsv], { type: "text/csv;charset=utf-8" }), "entries.csv");
+
+    if (warnings.length > 0) {
+      this.setState({ exportWarnings: warnings.map((w) => "• " + w).join("\n") });
+    }
+  };
+
   handleExportPlatformClick = (day: number, platform: number) => {
     // TODO: Share this logic with handleExportAsOplCsvClick.
     const language = this.props.language;
@@ -227,7 +245,7 @@ class ResultsView extends React.Component<Props, InternalState> {
       }
 
       try {
-        const obj: GlobalState = JSON.parse(reader.result);
+        const obj: GlobalState = migrateState(JSON.parse(reader.result));
 
         // stateVersion must match.
         if (obj.versions.stateVersion !== props.global.versions.stateVersion) {
@@ -377,6 +395,12 @@ class ResultsView extends React.Component<Props, InternalState> {
           show={this.state.error !== ""}
           close={this.closeErrorModal}
         />
+        <ErrorModal
+          error={this.state.exportWarnings}
+          title={getString("results.export-warnings-title", language)}
+          show={this.state.exportWarnings !== ""}
+          close={() => this.setState({ exportWarnings: "" })}
+        />
 
         <CardDeck>
           <Card style={{ marginBottom: "17px" }}>
@@ -400,16 +424,27 @@ class ResultsView extends React.Component<Props, InternalState> {
               <FormattedMessage id="results.export-results-card-header" defaultMessage="Export Official Results" />
             </Card.Header>
             <Card.Body>
-              <Button onClick={this.handleExportAsOplCsvClick}>
-                <FormattedMessage
-                  id="results.export-openpowerlifting-button"
-                  defaultMessage="Export for OpenPowerlifting"
-                />
-              </Button>
+              {this.props.global.meet.sport === "streetlifting" ? (
+                <Button onClick={this.handleExportAsOpenStreetliftingClick}>
+                  <FormattedMessage
+                    id="results.export-openstreetlifting-button"
+                    defaultMessage="Export for OpenStreetlifting"
+                  />
+                </Button>
+              ) : (
+                <>
+                  <Button onClick={this.handleExportAsOplCsvClick}>
+                    <FormattedMessage
+                      id="results.export-openpowerlifting-button"
+                      defaultMessage="Export for OpenPowerlifting"
+                    />
+                  </Button>
 
-              <Button onClick={this.handleExportAsUSAPLCsvClick} style={{ marginLeft: "14px" }}>
-                <FormattedMessage id="results.export-usapl-button" defaultMessage="Export for USAPL" />
-              </Button>
+                  <Button onClick={this.handleExportAsUSAPLCsvClick} style={{ marginLeft: "14px" }}>
+                    <FormattedMessage id="results.export-usapl-button" defaultMessage="Export for USAPL" />
+                  </Button>
+                </>
+              )}
             </Card.Body>
           </Card>
         </CardDeck>

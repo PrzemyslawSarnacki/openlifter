@@ -32,7 +32,9 @@ import {
   OverrideEntryIdAction,
   OverwriteStoreAction,
   SetTableInfoAction,
+  SetSportAction,
 } from "../types/actionTypes";
+import { getLiftsForSport } from "../logic/sport";
 import { LiftingState } from "../types/stateTypes";
 import { checkExhausted } from "../types/utils";
 
@@ -60,7 +62,8 @@ type Action =
   | OverrideAttemptAction
   | OverrideEntryIdAction
   | OverwriteStoreAction
-  | SetTableInfoAction;
+  | SetTableInfoAction
+  | SetSportAction;
 
 export default function liftingReducer(state: LiftingState = initialState, action: Action): LiftingState {
   switch (action.type) {
@@ -84,6 +87,11 @@ export default function liftingReducer(state: LiftingState = initialState, actio
         overrideAttempt: null,
         overrideEntryId: null,
       };
+
+    case "SET_SPORT":
+      // Start on the sport's first lift, since the current one may not exist in it.
+      if (getLiftsForSport(action.sport).includes(state.lift)) return state;
+      return { ...state, lift: getLiftsForSport(action.sport)[0], overrideAttempt: null, overrideEntryId: null };
 
     case "OVERRIDE_ATTEMPT":
       return { ...state, overrideAttempt: action.attempt };

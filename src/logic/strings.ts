@@ -23,9 +23,10 @@
 // to in the React context.
 
 import translations from "../translations";
-import { Equipment, Event, Flight, Language, Sex, TranslationId } from "../types/dataTypes";
+import { Equipment, Event, Flight, Formula, Language, Lift, Sex, Sport, TranslationId } from "../types/dataTypes";
 import { checkExhausted } from "../types/utils";
 import { displayWeight } from "./units";
+import { getEventsForSport, liftToShortTranslationId, liftToTranslationId } from "./sport";
 
 // Fetches a simple string from the translations store. No formatting is performed.
 export const getString = (id: TranslationId, lang: Language): string => {
@@ -64,39 +65,134 @@ export const delocalizeEquipment = (text: string, language: Language): Equipment
   throw new Error("Failed to delocalize Equipment: " + text);
 };
 
-// Localizes an Event value.
-export const localizeEvent = (event: Event, language: Language): string => {
+// Translation ID for an Event value.
+const eventToTranslationId = (event: Event): TranslationId => {
   switch (event) {
     case "S":
-      return getString("event.s", language);
+      return "event.s";
     case "B":
-      return getString("event.b", language);
+      return "event.b";
     case "D":
-      return getString("event.d", language);
+      return "event.d";
     case "SB":
-      return getString("event.sb", language);
+      return "event.sb";
     case "SD":
-      return getString("event.sd", language);
+      return "event.sd";
     case "BD":
-      return getString("event.bd", language);
+      return "event.bd";
     case "SBD":
-      return getString("event.sbd", language);
+      return "event.sbd";
+    case "M":
+      return "event.m";
+    case "P":
+      return "event.p";
+    case "I":
+      return "event.i";
+    case "MP":
+      return "event.mp";
+    case "MI":
+      return "event.mi";
+    case "MS":
+      return "event.ms";
+    case "PI":
+      return "event.pi";
+    case "PS":
+      return "event.ps";
+    case "IS":
+      return "event.is";
+    case "MPI":
+      return "event.mpi";
+    case "MPS":
+      return "event.mps";
+    case "MIS":
+      return "event.mis";
+    case "PIS":
+      return "event.pis";
+    case "MPIS":
+      return "event.mpis";
     default:
       checkExhausted(event);
+      return "event.sbd";
+  }
+};
+
+// Localizes an Event value.
+export const localizeEvent = (event: Event, language: Language): string => {
+  return getString(eventToTranslationId(event), language);
+};
+
+// Delocalizes an Event value.
+//
+// The same text can name events of different sports: "D" is Deadlift in
+// powerlifting, but Dips in streetlifting. So only the events of the meet's
+// sport are considered.
+export const delocalizeEvent = (text: string, language: Language, sport: Sport = "powerlifting"): Event => {
+  for (const event of getEventsForSport(sport)) {
+    if (text === localizeEvent(event, language)) return event;
+  }
+  throw new Error("Failed to delocalize Event: " + text);
+};
+
+// Localizes a Lift value, like "Muscle-up".
+export const localizeLift = (lift: Lift, language: Language): string => {
+  return getString(liftToTranslationId(lift), language);
+};
+
+// Localizes a Lift value as a short column header, like "MU".
+export const localizeLiftShort = (lift: Lift, language: Language): string => {
+  return getString(liftToShortTranslationId(lift), language);
+};
+
+// Localizes a Formula value.
+export const localizeFormula = (formula: Formula, language: Language): string => {
+  switch (formula) {
+    case "AH":
+      return getString("formula.ah", language);
+    case "Bodyweight Multiple":
+      return getString("formula.bodyweight-multiple", language);
+    case "Dots":
+      return getString("formula.dots", language);
+    case "Glossbrenner":
+      return getString("formula.glossbrenner", language);
+    case "IPF GL Points":
+      return getString("formula.ipf-gl-points", language);
+    case "IPF Points":
+      return getString("formula.ipf-points", language);
+    case "NASA Points":
+      return getString("formula.nasa-points", language);
+    case "Reshel":
+      return getString("formula.reshel", language);
+    case "RIS 2024":
+      return getString("formula.ris-2024", language);
+    case "RIS 2025":
+      return getString("formula.ris-2025", language);
+    case "RIS 2026":
+      return getString("formula.ris-2026", language);
+    case "Schwartz/Malone":
+      return getString("formula.schwartz-malone", language);
+    case "Total":
+      return getString("formula.total", language);
+    case "Wilks":
+      return getString("formula.wilks", language);
+    case "Wilks2020":
+      return getString("formula.wilks2020", language);
+    default:
+      checkExhausted(formula);
       return "";
   }
 };
 
-// Delocalizes an Event value.
-export const delocalizeEvent = (text: string, language: Language): Event => {
-  if (text === getString("event.s", language)) return "S";
-  if (text === getString("event.b", language)) return "B";
-  if (text === getString("event.d", language)) return "D";
-  if (text === getString("event.sb", language)) return "SB";
-  if (text === getString("event.sd", language)) return "SD";
-  if (text === getString("event.bd", language)) return "BD";
-  if (text === getString("event.sbd", language)) return "SBD";
-  throw new Error("Failed to delocalize Event: " + text);
+// Localizes a Sport value.
+export const localizeSport = (sport: Sport, language: Language): string => {
+  switch (sport) {
+    case "powerlifting":
+      return getString("sport.powerlifting", language);
+    case "streetlifting":
+      return getString("sport.streetlifting", language);
+    default:
+      checkExhausted(sport);
+      return "";
+  }
 };
 
 // Localizes a Flight value.

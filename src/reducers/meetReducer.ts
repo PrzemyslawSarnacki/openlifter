@@ -24,6 +24,7 @@ import { MeetSetupAction, OverwriteStoreAction } from "../types/actionTypes";
 import { Language, Plate } from "../types/dataTypes";
 import { MeetState } from "../types/stateTypes";
 import { checkExhausted } from "../types/utils";
+import { getSportDefaults } from "../logic/sport";
 
 const defaultPlatformsOnDay = 1;
 
@@ -64,6 +65,7 @@ const defaultPlatesLbs: ReadonlyArray<Plate> = [
 
 const initialState: MeetState = {
   // Sanction information.
+  sport: "powerlifting",
   name: "",
   country: "",
   state: "",
@@ -90,6 +92,11 @@ const initialState: MeetState = {
   squatBarAndCollarsWeightKg: defaultBarAndCollarsWeightKg,
   benchBarAndCollarsWeightKg: defaultBarAndCollarsWeightKg,
   deadliftBarAndCollarsWeightKg: defaultBarAndCollarsWeightKg,
+  // Plates hang directly from the belt. Directors whose rules count the belt
+  // towards the attempt can enter its weight on the Meet Setup page.
+  muscleupBeltWeightKg: 0,
+  pullupBeltWeightKg: 0,
+  dipsBeltWeightKg: 0,
   plates: defaultPlatesKg,
   roundTotalsDown: false,
 };
@@ -154,6 +161,10 @@ type Action = MeetSetupAction | OverwriteStoreAction;
 
 export default function meetReducer(state: MeetState = initialState, action: Action): MeetState {
   switch (action.type) {
+    case "SET_SPORT":
+      if (action.sport === state.sport) return state;
+      return { ...state, ...getSportDefaults(action.sport) };
+
     case "SET_MEET_NAME":
       return { ...state, name: action.name };
 
@@ -233,6 +244,12 @@ export default function meetReducer(state: MeetState = initialState, action: Act
           return { ...state, benchBarAndCollarsWeightKg: action.weightKg };
         case "D":
           return { ...state, deadliftBarAndCollarsWeightKg: action.weightKg };
+        case "M":
+          return { ...state, muscleupBeltWeightKg: action.weightKg };
+        case "P":
+          return { ...state, pullupBeltWeightKg: action.weightKg };
+        case "I":
+          return { ...state, dipsBeltWeightKg: action.weightKg };
         default:
           checkExhausted(action.lift);
           return state;

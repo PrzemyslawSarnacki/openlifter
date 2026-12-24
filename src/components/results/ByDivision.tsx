@@ -26,16 +26,11 @@ import Table from "react-bootstrap/Table";
 
 import { getFinalResults } from "../../logic/divisionPlace";
 import { getWeightClassStr, getWeightClassLbsStr, wtclsStrKg2Lbs } from "../../reducers/meetReducer";
-import {
-  getBest5SquatKg,
-  getBest5BenchKg,
-  getBest5DeadliftKg,
-  getFinalEventTotalKg,
-  entryHasLifted,
-} from "../../logic/entry";
+import { getFinalEventTotalKg, hasEventTotal, entryHasLifted } from "../../logic/entry";
 import { kg2lbs, displayWeight, displayPoints, displayPlaceOrdinal } from "../../logic/units";
 
 import { getString, localizeEquipment, localizeEvent, localizeWeightClassStr } from "../../logic/strings";
+import { renderLiftCells, renderLiftHeaders, fillTitleTemplate } from "./liftColumns";
 import { getPoints } from "../../logic/coefficients/coefficients";
 
 import { Category, CategoryResults } from "../../logic/divisionPlace";
@@ -87,7 +82,8 @@ class ByDivision extends React.Component<Props> {
     // Skip DQ'd lifters. Meet directors have reported that it's embarrassing
     // to the DQ'd lifter to have that projected.
     const totalKg = getFinalEventTotalKg(this.props.meet, entry, category.event);
-    if (totalKg === 0) return null;
+    const hasTotal = hasEventTotal(entry, category.event);
+    if (!hasTotal) return null;
 
     const inKg = this.props.inKg;
     const language = this.props.language;
@@ -100,9 +96,9 @@ class ByDivision extends React.Component<Props> {
     const points: number = getPoints(this.props.formula, entry, category.event, totalKg, inKg);
 
     let pointsStr = "";
-    if (totalKg !== 0 && points === 0) {
+    if (hasTotal && points === 0) {
       pointsStr = getString("results.value-not-applicable", language);
-    } else if (totalKg !== 0 && points !== 0) {
+    } else if (hasTotal && points !== 0) {
       pointsStr = displayPoints(points, language);
     }
 
@@ -112,14 +108,7 @@ class ByDivision extends React.Component<Props> {
       : getWeightClassLbsStr(classes, entry.bodyweightKg);
     const bw = inKg ? entry.bodyweightKg : kg2lbs(entry.bodyweightKg);
 
-    const squatKg = getBest5SquatKg(entry);
-    const squat = inKg ? squatKg : kg2lbs(squatKg);
-
-    const benchKg = getBest5BenchKg(entry);
-    const bench = inKg ? benchKg : kg2lbs(benchKg);
-
-    const deadliftKg = getBest5DeadliftKg(entry);
-    const deadlift = inKg ? deadliftKg : kg2lbs(deadliftKg);
+    const sport = this.props.meet.sport;
 
     let weightTemplate = "";
     if (inKg) {
@@ -137,7 +126,7 @@ class ByDivision extends React.Component<Props> {
     }
 
     let weightString: null | string = null;
-    if (totalKg > 0) {
+    if (hasTotal) {
       weightString = weightTemplate
         .replace("{kg}", displayWeight(totalKg, language))
         .replace("{lbs}", displayWeight(kg2lbs(totalKg), language));
@@ -150,9 +139,7 @@ class ByDivision extends React.Component<Props> {
         <td>{entry.bodyweightKg === 0 ? null : wtcls}</td>
         <td>{entry.bodyweightKg === 0 ? null : displayWeight(bw, language)}</td>
         <td>{entry.age === 0 ? null : entry.age}</td>
-        <td>{squatKg === 0 ? "" : displayWeight(squat, language)}</td>
-        <td>{benchKg === 0 ? "" : displayWeight(bench, language)}</td>
-        <td>{deadliftKg === 0 ? "" : displayWeight(deadlift, language)}</td>
+        {renderLiftCells(entry, sport, inKg, language)}
         <td>{weightString}</td>
         <td>{pointsStr}</td>
       </tr>
@@ -192,7 +179,9 @@ class ByDivision extends React.Component<Props> {
       return null;
     }
 
-    let eqpstr: string = localizeEquipment(category.equipment, language);
+    // Streetlifting has no equipment categories.
+    let eqpstr: string =
+      this.props.meet.sport === "powerlifting" ? localizeEquipment(category.equipment, language) : "";
     if (this.props.combineSleevesAndWraps && (category.equipment === "Sleeves" || category.equipment === "Wraps")) {
       eqpstr = getString("results.combined-sleeves-wraps", language);
     } else if (
@@ -213,13 +202,16 @@ class ByDivision extends React.Component<Props> {
     }
 
     const template = getString("results.division-template", language);
-    const division = template
-      .replace("{sex}", sex)
-      .replace("{weightClass}", wtcls)
-      .replace("{spokenUnits}", category.weightClassStr !== "" ? units : "")
-      .replace("{equipment}", eqpstr)
-      .replace("{division}", category.division)
-      .replace("{event}", localizeEvent(category.event, language));
+    const division = fillTitleTemplate(
+      this.props.meet.sport,
+      template
+        .replace("{sex}", sex)
+        .replace("{weightClass}", wtcls)
+        .replace("{spokenUnits}", category.weightClassStr !== "" ? units : "")
+        .replace("{equipment}", eqpstr)
+        .replace("{division}", category.division)
+        .replace("{event}", localizeEvent(category.event, language)),
+    );
 
     return (
       <Card key={key} style={{ marginTop: "17px" }}>
@@ -233,9 +225,7 @@ class ByDivision extends React.Component<Props> {
                 <th>{getString("lifting.column-weightclass", language)}</th>
                 <th>{getString("lifting.column-bodyweight", language)}</th>
                 <th>{getString("lifting.column-age", language)}</th>
-                <th>{getString("flight-order.squat-column-header", language)}</th>
-                <th>{getString("flight-order.bench-column-header", language)}</th>
-                <th>{getString("flight-order.deadlift-column-header", language)}</th>
+                {renderLiftHeaders(this.props.meet.sport, language)}
                 <th>{getString("lifting.column-finaltotal", language)}</th>
                 <th>{getString("lifting.column-finalpoints", language)}</th>
               </tr>

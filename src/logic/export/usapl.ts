@@ -23,12 +23,16 @@ import { getFinalResults } from "../divisionPlace";
 import { displayWeight } from "../units";
 
 import { Category, CategoryResults } from "../divisionPlace";
-import { Entry, Event } from "../../types/dataTypes";
+import { Entry, Event, PowerliftingEvent } from "../../types/dataTypes";
+import { isEventInSport } from "../sport";
 import { GlobalState } from "../../types/stateTypes";
 import { checkExhausted } from "../../types/utils";
 
 // Translates the event from our format to the NextLifter format.
-const translateEvent = (ev: Event): string => {
+const translateEvent = (event: Event): string => {
+  // The USAPL only runs powerlifting meets.
+  if (!isEventInSport(event, "powerlifting")) return event;
+  const ev = event as PowerliftingEvent;
   switch (ev) {
     // Variants present in the NextLifter software.
     case "SBD":

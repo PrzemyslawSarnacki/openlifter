@@ -26,16 +26,11 @@ import Table from "react-bootstrap/Table";
 
 import { getAllRankings } from "../../logic/pointsPlace";
 import { getWeightClassStr, getWeightClassLbsStr } from "../../reducers/meetReducer";
-import {
-  getBest5SquatKg,
-  getBest5BenchKg,
-  getBest5DeadliftKg,
-  getFinalEventTotalKg,
-  entryHasLifted,
-} from "../../logic/entry";
+import { getFinalEventTotalKg, hasEventTotal, entryHasLifted } from "../../logic/entry";
 import { getString, localizeEquipment, localizeEvent, localizeSex } from "../../logic/strings";
 import { kg2lbs, displayNumber, displayPoints, displayWeight, displayPlaceOrdinal } from "../../logic/units";
 
+import { renderLiftCells, renderLiftHeaders, fillTitleTemplate } from "./liftColumns";
 import { getAgeAdjustedPoints } from "../../logic/coefficients/coefficients";
 
 import { PointsCategory, PointsCategoryResults } from "../../logic/pointsPlace";
@@ -92,7 +87,8 @@ class ByPoints extends React.Component<Props> {
     // Skip DQ'd lifters. Meet directors have reported that it's embarrassing
     // to the DQ'd lifter to have that projected.
     const totalKg = getFinalEventTotalKg(this.props.meet, entry, category.event);
-    if (totalKg === 0) return null;
+    const hasTotal = hasEventTotal(entry, category.event);
+    if (!hasTotal) return null;
 
     const inKg = this.props.inKg;
     const language = this.props.language;
@@ -113,9 +109,9 @@ class ByPoints extends React.Component<Props> {
     );
 
     let pointsStr = "";
-    if (totalKg !== 0 && points === 0) {
+    if (hasTotal && points === 0) {
       pointsStr = getString("results.value-not-applicable", language);
-    } else if (totalKg !== 0 && points !== 0) {
+    } else if (hasTotal && points !== 0) {
       pointsStr = displayPoints(points, language);
     }
 
@@ -128,14 +124,7 @@ class ByPoints extends React.Component<Props> {
       : getWeightClassLbsStr(classes, entry.bodyweightKg);
     const bw = inKg ? entry.bodyweightKg : kg2lbs(entry.bodyweightKg);
 
-    const squatKg = getBest5SquatKg(entry);
-    const squat = inKg ? squatKg : kg2lbs(squatKg);
-
-    const benchKg = getBest5BenchKg(entry);
-    const bench = inKg ? benchKg : kg2lbs(benchKg);
-
-    const deadliftKg = getBest5DeadliftKg(entry);
-    const deadlift = inKg ? deadliftKg : kg2lbs(deadliftKg);
+    const sport = this.props.meet.sport;
 
     const total = inKg ? totalKg : kg2lbs(totalKg);
 
@@ -147,14 +136,12 @@ class ByPoints extends React.Component<Props> {
         <td>
           {firstDivision} {numDivisions > 1 ? "(+" + (numDivisions - 1) + ")" : ""}
         </td>
-        <td>{localizeEquipment(entry.equipment, language)}</td>
+        {sport === "powerlifting" && <td>{localizeEquipment(entry.equipment, language)}</td>}
         <td>{entry.bodyweightKg === 0 ? null : wtcls}</td>
         <td>{entry.bodyweightKg === 0 ? null : displayWeight(bw, language)}</td>
         <td>{entry.age === 0 ? null : displayNumber(entry.age, language)}</td>
-        <td>{squatKg === 0 ? "" : displayWeight(squat, language)}</td>
-        <td>{benchKg === 0 ? "" : displayWeight(bench, language)}</td>
-        <td>{deadliftKg === 0 ? "" : displayWeight(deadlift, language)}</td>
-        <td>{totalKg === 0 ? "" : displayWeight(total, language)}</td>
+        {renderLiftCells(entry, sport, inKg, language)}
+        <td>{hasTotal ? displayWeight(total, language) : ""}</td>
         <td>{pointsStr}</td>
       </tr>
     );
@@ -193,7 +180,9 @@ class ByPoints extends React.Component<Props> {
       return null;
     }
 
-    let eqpstr: string = localizeEquipment(category.equipment, language);
+    // Streetlifting has no equipment categories.
+    let eqpstr: string =
+      this.props.meet.sport === "powerlifting" ? localizeEquipment(category.equipment, language) : "";
     if (this.props.combineSleevesAndWraps && (category.equipment === "Sleeves" || category.equipment === "Wraps")) {
       eqpstr = getString("results.combined-sleeves-wraps", language);
     } else if (
@@ -204,10 +193,13 @@ class ByPoints extends React.Component<Props> {
     }
 
     const template = getString("results.category-template", language);
-    const categoryString = template
-      .replace("{sex}", sex)
-      .replace("{equipment}", eqpstr)
-      .replace("{event}", localizeEvent(category.event, language));
+    const categoryString = fillTitleTemplate(
+      this.props.meet.sport,
+      template
+        .replace("{sex}", sex)
+        .replace("{equipment}", eqpstr)
+        .replace("{event}", localizeEvent(category.event, language)),
+    );
 
     return (
       <Card key={key} style={{ marginTop: "17px" }}>
@@ -220,13 +212,11 @@ class ByPoints extends React.Component<Props> {
                 <th>{getString("lifting.column-lifter", language)}</th>
                 <th>{getString("results.column-sex", language)}</th>
                 <th>{getString("lifting.column-division", language)}</th>
-                <th>{getString("results.column-equipment", language)}</th>
+                {this.props.meet.sport === "powerlifting" && <th>{getString("results.column-equipment", language)}</th>}
                 <th>{getString("lifting.column-weightclass", language)}</th>
                 <th>{getString("lifting.column-bodyweight", language)}</th>
                 <th>{getString("lifting.column-age", language)}</th>
-                <th>{getString("flight-order.squat-column-header", language)}</th>
-                <th>{getString("flight-order.bench-column-header", language)}</th>
-                <th>{getString("flight-order.deadlift-column-header", language)}</th>
+                {renderLiftHeaders(this.props.meet.sport, language)}
                 <th>{getString("lifting.column-finaltotal", language)}</th>
                 <th>
                   {this.props.ageCoefficients === "None"

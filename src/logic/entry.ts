@@ -21,6 +21,7 @@
 import { Entry, Lift, Event, FieldKg, FieldStatus } from "../types/dataTypes";
 import { checkExhausted } from "../types/utils";
 import { MeetState } from "../types/stateTypes";
+import { ALL_LIFTS, attemptKg, getLiftsInEvent } from "./sport";
 
 // Length of {squat,bench,deadlift}{Kg,Status} in each Entry.
 export const MAX_ATTEMPTS = 5;
@@ -76,6 +77,14 @@ export const newDefaultEntry = (id: number): Entry => {
     squatStatus: [0, 0, 0, 0, 0],
     benchStatus: [0, 0, 0, 0, 0],
     deadliftStatus: [0, 0, 0, 0, 0],
+
+    // Streetlifting lifts. The streetlifting squat shares squatKg/squatStatus.
+    muscleupKg: [0.0, 0.0, 0.0, 0.0, 0.0],
+    pullupKg: [0.0, 0.0, 0.0, 0.0, 0.0],
+    dipsKg: [0.0, 0.0, 0.0, 0.0, 0.0],
+    muscleupStatus: [0, 0, 0, 0, 0],
+    pullupStatus: [0, 0, 0, 0, 0],
+    dipsStatus: [0, 0, 0, 0, 0],
   };
 };
 
@@ -118,53 +127,78 @@ export const getAge = (entry: Entry, meetDate: string): number => {
   return years - 1;
 };
 
-// Gets the best squat, including extra attempts that don't count for the total.
-export const getBest5SquatKg = (entry: Entry): number => {
-  let best3SquatKg = 0.0;
-  for (let i = 0; i < MAX_ATTEMPTS; i++) {
-    if (entry.squatStatus[i] === 1) {
-      best3SquatKg = Math.max(best3SquatKg, entry.squatKg[i]);
+// Gets the best successful attempt of a lift among the first `count` attempts.
+// Bodyweight attempts count as 0kg.
+const getBestOfAttemptsKg = (entry: Entry, lift: Lift, count: number): number => {
+  const weights = entry[liftToAttemptFieldName(lift)];
+  const statuses = entry[liftToStatusFieldName(lift)];
+  let best = 0.0;
+  for (let i = 0; i < count; i++) {
+    if (statuses[i] === 1) {
+      best = Math.max(best, attemptKg(weights[i]));
     }
   }
-  return best3SquatKg;
+  return best;
 };
+
+// Gets the best attempt of a lift, including extra attempts that don't count for the total.
+export const getBest5LiftKg = (entry: Entry, lift: Lift): number => getBestOfAttemptsKg(entry, lift, MAX_ATTEMPTS);
+
+// Gets the best of the first 3 attempts of a lift, which count for the total.
+export const getBest3LiftKg = (entry: Entry, lift: Lift): number => getBestOfAttemptsKg(entry, lift, 3);
+
+// Gets the best squat, including extra attempts that don't count for the total.
+export const getBest5SquatKg = (entry: Entry): number => getBest5LiftKg(entry, "S");
 
 // Gets the best bench, including extra attempts that don't count for the total.
-export const getBest5BenchKg = (entry: Entry): number => {
-  let best3BenchKg = 0.0;
-  for (let i = 0; i < MAX_ATTEMPTS; i++) {
-    if (entry.benchStatus[i] === 1) {
-      best3BenchKg = Math.max(best3BenchKg, entry.benchKg[i]);
-    }
-  }
-  return best3BenchKg;
-};
+export const getBest5BenchKg = (entry: Entry): number => getBest5LiftKg(entry, "B");
 
 // Gets the best deadlift, including extra attempts that don't count for the total.
-export const getBest5DeadliftKg = (entry: Entry): number => {
-  let best3DeadliftKg = 0.0;
-  for (let i = 0; i < MAX_ATTEMPTS; i++) {
-    if (entry.deadliftStatus[i] === 1) {
-      best3DeadliftKg = Math.max(best3DeadliftKg, entry.deadliftKg[i]);
-    }
-  }
-  return best3DeadliftKg;
+export const getBest5DeadliftKg = (entry: Entry): number => getBest5LiftKg(entry, "D");
+
+export const getBest3SquatKg = (entry: Entry): number => getBest3LiftKg(entry, "S");
+export const getBest3BenchKg = (entry: Entry): number => getBest3LiftKg(entry, "B");
+export const getBest3DeadliftKg = (entry: Entry): number => getBest3LiftKg(entry, "D");
+
+// Whether any of the first 3 attempts of a lift succeeded.
+// This is checked by status, because a successful bodyweight attempt weighs 0kg.
+export const hasGoodLift = (entry: Entry, lift: Lift): boolean => {
+  const statuses = entry[liftToStatusFieldName(lift)];
+  return statuses[0] === 1 || statuses[1] === 1 || statuses[2] === 1;
 };
 
 // Calculate entry's total based on meet's configured rounding factor, and
 // best lifts
-const sumTotal = (meetState: MeetState, best3Squat: number, best3Bench: number, best3Dead: number): number => {
+const sumTotal = (meetState: MeetState, bestLifts: Array<number>): number => {
   let total = 0;
   if (meetState.roundTotalsDown) {
     const totalRoundingFactor = meetState.inKg ? 2.5 : 5;
-    for (const bestLift of [best3Squat, best3Bench, best3Dead]) {
+    for (const bestLift of bestLifts) {
       const roundedBestLift = Math.floor(bestLift / totalRoundingFactor) * totalRoundingFactor;
       total += roundedBestLift;
     }
   } else {
-    total = best3Squat + best3Bench + best3Dead;
+    for (const bestLift of bestLifts) {
+      total += bestLift;
+    }
   }
   return total;
+};
+
+// Helper for the projected total of a single lift.
+// Returns null if the lifter has bombed out of that lift so far.
+const getProjectedLiftKg = (entry: Entry, lift: Lift): number | null => {
+  const weights = entry[liftToAttemptFieldName(lift)];
+  const statuses = entry[liftToStatusFieldName(lift)];
+
+  let best = 0.0;
+  if (statuses[0] >= 0) best = Math.max(best, attemptKg(weights[0]));
+  if (statuses[1] > 0) best = Math.max(best, attemptKg(weights[1]));
+  if (statuses[2] > 0) best = Math.max(best, attemptKg(weights[2]));
+
+  // If there was no attempted success for a single lift, the total is zero.
+  if (statuses[0] === -1 && !hasGoodLift(entry, lift)) return null;
+  return best;
 };
 
 // The ProjectedTotal optimistically assumes that lifters will get *first* attempts
@@ -173,119 +207,69 @@ const sumTotal = (meetState: MeetState, best3Squat: number, best3Bench: number, 
 //
 // 2nd and 3rd attempts are treated normally, where they only count toward the
 // total if they have been successful.
+//
+// Lifts outside the lifter's sport are always empty, so all lifts are summed.
 export const getProjectedTotalKg = (meetState: MeetState, entry: Entry): number => {
-  let best3Squat = 0.0;
-  if (entry.squatStatus[0] >= 0) best3Squat = Math.max(best3Squat, entry.squatKg[0]);
-  if (entry.squatStatus[1] > 0) best3Squat = Math.max(best3Squat, entry.squatKg[1]);
-  if (entry.squatStatus[2] > 0) best3Squat = Math.max(best3Squat, entry.squatKg[2]);
-
-  let best3Bench = 0.0;
-  if (entry.benchStatus[0] >= 0) best3Bench = Math.max(best3Bench, entry.benchKg[0]);
-  if (entry.benchStatus[1] > 0) best3Bench = Math.max(best3Bench, entry.benchKg[1]);
-  if (entry.benchStatus[2] > 0) best3Bench = Math.max(best3Bench, entry.benchKg[2]);
-
-  let best3Dead = 0.0;
-  if (entry.deadliftStatus[0] >= 0) best3Dead = Math.max(best3Dead, entry.deadliftKg[0]);
-  if (entry.deadliftStatus[1] > 0) best3Dead = Math.max(best3Dead, entry.deadliftKg[1]);
-  if (entry.deadliftStatus[2] > 0) best3Dead = Math.max(best3Dead, entry.deadliftKg[2]);
-
-  // If there was no attempted success for a single lift, return zero.
-  if (best3Squat === 0 && entry.squatStatus[0] === -1) return 0.0;
-  if (best3Bench === 0 && entry.benchStatus[0] === -1) return 0.0;
-  if (best3Dead === 0 && entry.deadliftStatus[0] === -1) return 0.0;
-
-  return sumTotal(meetState, best3Squat, best3Bench, best3Dead);
+  const bestLifts: Array<number> = [];
+  for (const lift of ALL_LIFTS) {
+    const best = getProjectedLiftKg(entry, lift);
+    if (best === null) return 0.0;
+    bestLifts.push(best);
+  }
+  return sumTotal(meetState, bestLifts);
 };
 
 export const getProjectedEventTotalKg = (meetState: MeetState, entry: Entry, event: Event): number => {
-  let best3Squat = 0.0;
-  if (event.includes("S")) {
-    if (entry.squatStatus[0] >= 0) best3Squat = Math.max(best3Squat, entry.squatKg[0]);
-    if (entry.squatStatus[1] > 0) best3Squat = Math.max(best3Squat, entry.squatKg[1]);
-    if (entry.squatStatus[2] > 0) best3Squat = Math.max(best3Squat, entry.squatKg[2]);
+  const bestLifts: Array<number> = [];
+  for (const lift of ALL_LIFTS) {
+    const best = getProjectedLiftKg(entry, lift);
+    if (best === null) return 0.0;
+    if (event.includes(lift)) bestLifts.push(best);
   }
-
-  let best3Bench = 0.0;
-  if (event.includes("B")) {
-    if (entry.benchStatus[0] >= 0) best3Bench = Math.max(best3Bench, entry.benchKg[0]);
-    if (entry.benchStatus[1] > 0) best3Bench = Math.max(best3Bench, entry.benchKg[1]);
-    if (entry.benchStatus[2] > 0) best3Bench = Math.max(best3Bench, entry.benchKg[2]);
-  }
-
-  let best3Dead = 0.0;
-  if (event.includes("D")) {
-    if (entry.deadliftStatus[0] >= 0) best3Dead = Math.max(best3Dead, entry.deadliftKg[0]);
-    if (entry.deadliftStatus[1] > 0) best3Dead = Math.max(best3Dead, entry.deadliftKg[1]);
-    if (entry.deadliftStatus[2] > 0) best3Dead = Math.max(best3Dead, entry.deadliftKg[2]);
-  }
-
-  // If there was no attempted success for a single lift, return zero.
-  if (best3Squat === 0 && entry.squatStatus[0] === -1) return 0.0;
-  if (best3Bench === 0 && entry.benchStatus[0] === -1) return 0.0;
-  if (best3Dead === 0 && entry.deadliftStatus[0] === -1) return 0.0;
-
-  return sumTotal(meetState, best3Squat, best3Bench, best3Dead);
-};
-
-export const getBest3SquatKg = (entry: Entry): number => {
-  let best3Squat = 0.0;
-  if (entry.squatStatus[0] > 0) best3Squat = Math.max(best3Squat, entry.squatKg[0]);
-  if (entry.squatStatus[1] > 0) best3Squat = Math.max(best3Squat, entry.squatKg[1]);
-  if (entry.squatStatus[2] > 0) best3Squat = Math.max(best3Squat, entry.squatKg[2]);
-  return best3Squat;
-};
-
-export const getBest3BenchKg = (entry: Entry): number => {
-  let best3Bench = 0.0;
-  if (entry.benchStatus[0] > 0) best3Bench = Math.max(best3Bench, entry.benchKg[0]);
-  if (entry.benchStatus[1] > 0) best3Bench = Math.max(best3Bench, entry.benchKg[1]);
-  if (entry.benchStatus[2] > 0) best3Bench = Math.max(best3Bench, entry.benchKg[2]);
-  return best3Bench;
-};
-
-export const getBest3DeadliftKg = (entry: Entry): number => {
-  let best3Dead = 0.0;
-  if (entry.deadliftStatus[0] > 0) best3Dead = Math.max(best3Dead, entry.deadliftKg[0]);
-  if (entry.deadliftStatus[1] > 0) best3Dead = Math.max(best3Dead, entry.deadliftKg[1]);
-  if (entry.deadliftStatus[2] > 0) best3Dead = Math.max(best3Dead, entry.deadliftKg[2]);
-  return best3Dead;
+  return sumTotal(meetState, bestLifts);
 };
 
 // The Total is the sum of best of the first 3 attempts of each lift.
 export const getFinalTotalKg = (meetState: MeetState, entry: Entry): number => {
-  const best3Squat = getBest3SquatKg(entry);
-  const best3Bench = getBest3BenchKg(entry);
-  const best3Dead = getBest3DeadliftKg(entry);
+  const bestLifts: Array<number> = [];
+  for (const lift of ALL_LIFTS) {
+    // If there was no attempted success for a single lift, return zero.
+    const statuses = entry[liftToStatusFieldName(lift)];
+    if (statuses[0] === -1 && !hasGoodLift(entry, lift)) return 0.0;
+    bestLifts.push(getBest3LiftKg(entry, lift));
+  }
+  return sumTotal(meetState, bestLifts);
+};
 
-  // If there was no attempted success for a single lift, return zero.
-  if (best3Squat === 0 && entry.squatStatus[0] === -1) return 0.0;
-  if (best3Bench === 0 && entry.benchStatus[0] === -1) return 0.0;
-  if (best3Dead === 0 && entry.deadliftStatus[0] === -1) return 0.0;
-
-  return sumTotal(meetState, best3Squat, best3Bench, best3Dead);
+// Whether the lifter has a final total so far: no lift bombed out, and at
+// least one good lift. Equivalent to a nonzero total in powerlifting, but also
+// correct for streetlifting, where good lifts can weigh 0kg.
+export const hasFinalTotal = (entry: Entry): boolean => {
+  let anyGoodLift = false;
+  for (const lift of ALL_LIFTS) {
+    const good = hasGoodLift(entry, lift);
+    if (entry[liftToStatusFieldName(lift)][0] === -1 && !good) return false;
+    anyGoodLift = anyGoodLift || good;
+  }
+  return anyGoodLift;
 };
 
 // Restricts the total calculation to just for the specified Event.
+// Every lift of the event needs a good lift, otherwise the total is zero.
 export const getFinalEventTotalKg = (meetState: MeetState, entry: Entry, event: Event): number => {
-  let best3Squat = 0.0;
-  if (event.includes("S")) {
-    best3Squat = getBest3SquatKg(entry);
-    if (best3Squat === 0) return 0.0;
+  const bestLifts: Array<number> = [];
+  for (const lift of getLiftsInEvent(event)) {
+    if (!hasGoodLift(entry, lift)) return 0.0;
+    bestLifts.push(getBest3LiftKg(entry, lift));
   }
+  return sumTotal(meetState, bestLifts);
+};
 
-  let best3Bench = 0.0;
-  if (event.includes("B")) {
-    best3Bench = getBest3BenchKg(entry);
-    if (best3Bench === 0) return 0.0;
-  }
-
-  let best3Dead = 0.0;
-  if (event.includes("D")) {
-    best3Dead = getBest3DeadliftKg(entry);
-    if (best3Dead === 0) return 0.0;
-  }
-
-  return sumTotal(meetState, best3Squat, best3Bench, best3Dead);
+// Whether the lifter has a total for the event: a good lift in each of its lifts.
+// Unlike checking the total against zero, this is correct for streetlifting,
+// where a lifter can total 0kg with bodyweight-only lifts.
+export const hasEventTotal = (entry: Entry, event: Event): boolean => {
+  return getLiftsInEvent(event).every((lift) => hasGoodLift(entry, lift));
 };
 
 // Filter entries to only get lifters that are lifting on a given day
@@ -307,6 +291,12 @@ export const liftToAttemptFieldName = (lift: Lift): FieldKg => {
       return "benchKg";
     case "D":
       return "deadliftKg";
+    case "M":
+      return "muscleupKg";
+    case "P":
+      return "pullupKg";
+    case "I":
+      return "dipsKg";
     default:
       checkExhausted(lift);
       return "squatKg";
@@ -322,6 +312,12 @@ export const liftToStatusFieldName = (lift: Lift): FieldStatus => {
       return "benchStatus";
     case "D":
       return "deadliftStatus";
+    case "M":
+      return "muscleupStatus";
+    case "P":
+      return "pullupStatus";
+    case "I":
+      return "dipsStatus";
     default:
       checkExhausted(lift);
       return "squatStatus";
@@ -330,10 +326,7 @@ export const liftToStatusFieldName = (lift: Lift): FieldStatus => {
 
 // Whether the Entry has taken any attempts.
 export const entryHasLifted = (entry: Entry): boolean => {
-  if (entry.squatStatus[0] !== 0) return true;
-  if (entry.benchStatus[0] !== 0) return true;
-  if (entry.deadliftStatus[0] !== 0) return true;
-  return false;
+  return ALL_LIFTS.some((lift) => entry[liftToStatusFieldName(lift)][0] !== 0);
 };
 
 // Whether any Entry has taken any attempts on the given (day, platform). O(n).

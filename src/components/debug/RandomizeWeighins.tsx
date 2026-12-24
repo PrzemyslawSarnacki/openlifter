@@ -26,7 +26,7 @@ import Button from "react-bootstrap/Button";
 
 import LocalizedString from "../translations/LocalizedString";
 
-import { randomAttempt, randomInt, randomFixedPoint } from "./RandomizeHelpers";
+import { randomAttempt, randomInt, randomFixedPoint, randomStreetliftingAttempt } from "./RandomizeHelpers";
 import { lbs2kg } from "../../logic/units";
 
 import { updateRegistration } from "../../actions/registrationActions";
@@ -34,6 +34,7 @@ import { enterAttempt } from "../../actions/liftingActions";
 
 import { GlobalState, MeetState, RegistrationState } from "../../types/stateTypes";
 import { Entry, Lift } from "../../types/dataTypes";
+import { getLiftsForSport } from "../../logic/sport";
 
 interface StateProps {
   meet: MeetState;
@@ -66,7 +67,11 @@ class RandomizeWeighinsButton extends React.Component<Props> {
 
       // Get a random bodyweight.
       // ==========================================
-      const bodyweightKg = inKg ? randomFixedPoint(20, 150, 1) : lbs2kg(randomFixedPoint(40, 320, 1));
+      const isStreetlifting = this.props.meet.sport === "streetlifting";
+      let bodyweightKg = inKg ? randomFixedPoint(20, 150, 1) : lbs2kg(randomFixedPoint(40, 320, 1));
+      if (isStreetlifting) {
+        bodyweightKg = entry.sex === "F" ? randomFixedPoint(48, 80, 1) : randomFixedPoint(58, 110, 1);
+      }
       this.props.updateRegistration(entry.id, {
         bodyweightKg: bodyweightKg,
       });
@@ -77,34 +82,19 @@ class RandomizeWeighinsButton extends React.Component<Props> {
         age: age,
       });
 
-      // Figure out which events we're generating information for.
+      // Figure out which lifts we're generating information for.
       // ==========================================
-      let hasSquat = false;
-      let hasBench = false;
-      let hasDeadlift = false;
-      for (let j = 0; j < entry.events.length; j++) {
-        const e = entry.events[j];
-        if (e.includes("S")) {
-          hasSquat = true;
-        }
-        if (e.includes("B")) {
-          hasBench = true;
-        }
-        if (e.includes("D")) {
-          hasDeadlift = true;
-        }
-      }
+      const hasLift = (lift: Lift): boolean => entry.events.some((event) => event.includes(lift));
+      const hasSquat = hasLift("S");
+      const hasBench = hasLift("B");
 
-      // Set attempts.
+      // Set openers.
       // ==========================================
-      if (hasSquat) {
-        this.props.enterAttempt(entry.id, "S", 1, this.randomAttempt());
-      }
-      if (hasBench) {
-        this.props.enterAttempt(entry.id, "B", 1, this.randomAttempt());
-      }
-      if (hasDeadlift) {
-        this.props.enterAttempt(entry.id, "D", 1, this.randomAttempt());
+      for (const lift of getLiftsForSport(this.props.meet.sport)) {
+        if (hasLift(lift)) {
+          const opener = isStreetlifting ? randomStreetliftingAttempt(lift) : this.randomAttempt();
+          this.props.enterAttempt(entry.id, lift, 1, opener);
+        }
       }
 
       // Set rack info.

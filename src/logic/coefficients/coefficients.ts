@@ -27,6 +27,7 @@ import { goodlift } from "./goodlift";
 import { ipfpoints } from "./ipf";
 import { nasapoints } from "./nasa";
 import { reshel } from "./reshel";
+import { ris } from "./ris";
 import { schwartzmalone } from "./schwartzmalone";
 import { wilks } from "./wilks";
 import { wilks2020 } from "./wilks2020";
@@ -60,6 +61,15 @@ export const getPoints = (formula: Formula, entry: Entry, event: Event, totalKg:
       return nasapoints(bodyweightKg, totalKg);
     case "Reshel":
       return reshel(sex, bodyweightKg, totalKg);
+    // RIS is fitted to totals of all four streetlifting lifts. Applied to fewer
+    // lifts it measures against the wrong benchmark, so other events score 0
+    // and rank by their tie-breaks: Total, then Bodyweight.
+    case "RIS 2024":
+      return event === "MPIS" ? ris(2024, sex, bodyweightKg, totalKg) : 0;
+    case "RIS 2025":
+      return event === "MPIS" ? ris(2025, sex, bodyweightKg, totalKg) : 0;
+    case "RIS 2026":
+      return event === "MPIS" ? ris(2026, sex, bodyweightKg, totalKg) : 0;
     case "Schwartz/Malone":
       return schwartzmalone(sex, bodyweightKg, totalKg);
     case "Total":

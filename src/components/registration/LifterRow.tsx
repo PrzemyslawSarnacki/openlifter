@@ -35,6 +35,7 @@ import Row from "react-bootstrap/Row";
 import Select from "react-select";
 
 import { getString, localizeEvent } from "../../logic/strings";
+import { getEventsForSport } from "../../logic/sport";
 import { displayNumber, string2number } from "../../logic/units";
 import LocalizedString from "../translations/LocalizedString";
 import ValidatedInput from "../ValidatedInput";
@@ -330,15 +331,10 @@ class LifterRow extends React.Component<Props, InternalState> {
     const stringMemberIdPlaceholder = getString("registration.member-id-placeholder", language);
     const stringSelectPlaceholder = getString("common.select-placeholder", language);
 
-    const eventOptions = [
-      { value: "S", label: getString("event.s", language) },
-      { value: "B", label: getString("event.b", language) },
-      { value: "D", label: getString("event.d", language) },
-      { value: "BD", label: getString("event.bd", language) },
-      { value: "SBD", label: getString("event.sbd", language) },
-      { value: "SB", label: getString("event.sb", language) },
-      { value: "SD", label: getString("event.sd", language) },
-    ];
+    const eventOptions = getEventsForSport(this.props.meet.sport).map((event) => ({
+      value: event,
+      label: localizeEvent(event, language),
+    }));
 
     return (
       <Card style={{ overflow: "visible", marginBottom: "17px" }}>
@@ -440,26 +436,28 @@ class LifterRow extends React.Component<Props, InternalState> {
                 </Form.Group>
               </Col>
 
-              {/* Equipment */}
+              {/* Equipment: streetlifting has no equipment categories. */}
               <Col md={2}>
-                <Form.Group>
-                  <Form.Label>
-                    <FormattedMessage id="registration.equipment-label" defaultMessage="Equipment" />
-                  </Form.Label>
-                  <Form.Control
-                    value={entry.equipment}
-                    as="select"
-                    onChange={this.updateRegistrationEquipment}
-                    className="custom-select"
-                  >
-                    <option value="Bare">{getString("equipment.bare", language)}</option>
-                    <option value="Sleeves">{getString("equipment.sleeves", language)}</option>
-                    <option value="Wraps">{getString("equipment.wraps", language)}</option>
-                    <option value="Single-ply">{getString("equipment.single-ply", language)}</option>
-                    <option value="Multi-ply">{getString("equipment.multi-ply", language)}</option>
-                    <option value="Unlimited">{getString("equipment.unlimited", language)}</option>
-                  </Form.Control>
-                </Form.Group>
+                {this.props.meet.sport === "powerlifting" && (
+                  <Form.Group>
+                    <Form.Label>
+                      <FormattedMessage id="registration.equipment-label" defaultMessage="Equipment" />
+                    </Form.Label>
+                    <Form.Control
+                      value={entry.equipment}
+                      as="select"
+                      onChange={this.updateRegistrationEquipment}
+                      className="custom-select"
+                    >
+                      <option value="Bare">{getString("equipment.bare", language)}</option>
+                      <option value="Sleeves">{getString("equipment.sleeves", language)}</option>
+                      <option value="Wraps">{getString("equipment.wraps", language)}</option>
+                      <option value="Single-ply">{getString("equipment.single-ply", language)}</option>
+                      <option value="Multi-ply">{getString("equipment.multi-ply", language)}</option>
+                      <option value="Unlimited">{getString("equipment.unlimited", language)}</option>
+                    </Form.Control>
+                  </Form.Group>
+                )}
               </Col>
 
               {/* Divisions */}

@@ -20,6 +20,8 @@
 
 // Generate a gibberish string, between 0-11 characters.
 import { lbs2kg } from "../../logic/units";
+import { BODYWEIGHT_ATTEMPT_KG } from "../../logic/sport";
+import { Lift } from "../../types/dataTypes";
 
 export const randomString = (): string => {
   // Converts each digit to a value in base 36.
@@ -54,6 +56,24 @@ export const randomAttemptWithMin = (inKg: boolean, min: number) => {
 export const randomAttempt = (inKg: boolean) => {
   const min = inKg ? 25 : 55;
   return randomAttemptWithMin(inKg, min);
+};
+
+// Typical streetlifting added weights for an opener, in kg.
+const STREETLIFTING_OPENER_RANGES: { [lift: string]: [number, number] } = {
+  M: [0, 30],
+  P: [15, 70],
+  I: [25, 110],
+  S: [90, 220],
+};
+
+// Generates a streetlifting attempt for a lift, in increments of 1.25kg.
+// Light muscle-up openers are often taken at bodyweight.
+export const randomStreetliftingAttempt = (lift: Lift, min?: number): number => {
+  const [low, high] = STREETLIFTING_OPENER_RANGES[lift] ?? [0, 100];
+  const from = min === undefined ? low : Math.max(min, low);
+  const kg = Math.round(randomFixedPoint(from, Math.max(from, high) + 15, 1) / 1.25) * 1.25;
+  if (lift === "M" && min === undefined && kg < 5) return BODYWEIGHT_ATTEMPT_KG;
+  return kg;
 };
 
 // Randomly shuffle an array in-place using the Fisher-Yates algorithm.

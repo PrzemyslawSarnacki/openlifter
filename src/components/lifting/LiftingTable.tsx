@@ -26,18 +26,25 @@ import LocalizedString from "../translations/LocalizedString";
 
 import { getWeightClassStr, getWeightClassLbsStr } from "../../reducers/meetReducer";
 import { getPoints } from "../../logic/coefficients/coefficients";
-import { getProjectedTotalKg, getFinalTotalKg, liftToAttemptFieldName, liftToStatusFieldName } from "../../logic/entry";
+import {
+  getProjectedTotalKg,
+  getFinalTotalKg,
+  hasFinalTotal,
+  liftToAttemptFieldName,
+  liftToStatusFieldName,
+} from "../../logic/entry";
+import { ALL_LIFTS, attemptKg, getFullEventForSport, getLiftsForSport, isAttemptDeclared } from "../../logic/sport";
 
 import { getProjectedResults, getFinalResults } from "../../logic/divisionPlace";
-import { kg2lbs, displayWeight, displayPoints, displayPlaceOrdinal } from "../../logic/units";
+import { kg2lbs, displayNumber, displayWeight, displayPoints, displayPlaceOrdinal } from "../../logic/units";
 
 import { CategoryResults } from "../../logic/divisionPlace";
-import { Entry, Equipment, Language, Lift, Sex } from "../../types/dataTypes";
+import { Entry, Equipment, Language, Lift, Sex, TranslationId } from "../../types/dataTypes";
 import { GlobalState, MeetState, LiftingState, RegistrationState } from "../../types/stateTypes";
 
 import styles from "./LiftingTable.module.scss";
 import { checkExhausted } from "../../types/utils";
-import { getString } from "../../logic/strings";
+import { getString, localizeLift, localizeLiftShort } from "../../logic/strings";
 
 interface OwnProps {
   attemptOneIndexed: number;
@@ -57,6 +64,8 @@ type Props = OwnProps & StateProps;
 // List of possible columns that can be rendered.
 // The main render() function decides what columns to render,
 // and communicates its selection with each row's renderer.
+type AttemptColumn = `${Lift}${1 | 2 | 3 | 4}`;
+type BestColumn = `Best${Lift}`;
 type ColumnType =
   | "Lifter"
   | "Bodyweight"
@@ -65,20 +74,8 @@ type ColumnType =
   | "Lot"
   | "Equipment"
   | "Age"
-  | "S1"
-  | "S2"
-  | "S3"
-  | "S4" // eslint-disable-line
-  | "B1"
-  | "B2"
-  | "B3"
-  | "B4" // eslint-disable-line
-  | "D1"
-  | "D2"
-  | "D3"
-  | "D4" // eslint-disable-line
-  | "BestSquat"
-  | "BestBench" // eslint-disable-line
+  | AttemptColumn
+  | BestColumn
   | "Spacer1"
   | "Spacer2"
   | "ProjectedTotal"
@@ -86,6 +83,27 @@ type ColumnType =
   | "FinalTotal"
   | "FinalPoints"
   | "Place";
+
+const attemptColumn = (lift: Lift, attemptOneIndexed: number): AttemptColumn =>
+  `${lift}${attemptOneIndexed}` as AttemptColumn;
+const bestColumn = (lift: Lift): BestColumn => `Best${lift}`;
+
+// Parses an attempt column like "M2" into its lift and attempt.
+const parseAttemptColumn = (column: ColumnType): { lift: Lift; attemptOneIndexed: number } | null => {
+  if (column.length !== 2) return null;
+  const attemptOneIndexed = Number(column[1]);
+  if (!(attemptOneIndexed >= 1 && attemptOneIndexed <= 4)) return null;
+  const lift = column[0] as Lift;
+  if (!ALL_LIFTS.includes(lift)) return null;
+  return { lift, attemptOneIndexed };
+};
+
+// Parses a best-lift column like "BestM" into its lift.
+const parseBestColumn = (column: ColumnType): Lift | null => {
+  if (!column.startsWith("Best") || column.length !== 5) return null;
+  const lift = column[4] as Lift;
+  return ALL_LIFTS.includes(lift) ? lift : null;
+};
 
 // This is a global for remembering the last AttemptInput that was rendered.
 // After the "No Lift" or "Good Lift" buttons are clicked, the last-rendered
@@ -113,21 +131,22 @@ class LiftingTable extends React.Component<Props> {
     const fieldStatus = liftToStatusFieldName(lift);
 
     // Look for either the best lift or the lightest no-lift.
-    let best3 = 0.0;
-    let lightestFailed = 0.0;
+    // Tracked separately from the weights, since bodyweight attempts weigh 0kg.
+    let best3: number | null = null;
+    let lightestFailed: number | null = null;
 
     for (let i = 0; i < 3; i++) {
-      const kg = entry[fieldKg][i];
+      const kg = attemptKg(entry[fieldKg][i]);
 
       if (entry[fieldStatus][i] === 1) {
-        best3 = Math.max(best3, kg);
+        best3 = best3 === null ? kg : Math.max(best3, kg);
       } else if (entry[fieldStatus][i] === -1) {
-        lightestFailed = lightestFailed === 0 ? kg : Math.min(lightestFailed, kg);
+        lightestFailed = lightestFailed === null ? kg : Math.min(lightestFailed, kg);
       }
     }
 
     // Render cells using attempt coloring.
-    if (best3 !== 0) {
+    if (best3 !== null) {
       const asNumber = this.props.meet.inKg ? best3 : kg2lbs(best3);
       return (
         <td key={columnType} className={styles.goodlift}>
@@ -135,7 +154,7 @@ class LiftingTable extends React.Component<Props> {
         </td>
       );
     }
-    if (lightestFailed !== 0) {
+    if (lightestFailed !== null) {
       const asNumber = this.props.meet.inKg ? lightestFailed : kg2lbs(lightestFailed);
       return (
         <td key={columnType} className={styles.nolift}>
@@ -154,8 +173,9 @@ class LiftingTable extends React.Component<Props> {
 
     const kg = entry[fieldKg][attemptOneIndexed - 1];
     const status = entry[fieldStatus][attemptOneIndexed - 1];
-    const wStr = displayWeight(this.props.meet.inKg ? kg : kg2lbs(kg), this.props.language);
-    const displayStr = kg === 0 ? "" : wStr;
+    const realKg = attemptKg(kg);
+    const wStr = displayWeight(this.props.meet.inKg ? realKg : kg2lbs(realKg), this.props.language);
+    const displayStr = isAttemptDeclared(kg) ? wStr : "";
 
     // Get a unique ID for each AttemptInput.
     // This is used in combination with the globalFocusAttemptInputId to give
@@ -248,6 +268,15 @@ class LiftingTable extends React.Component<Props> {
   };
 
   renderCell = (entry: Entry, columnType: ColumnType, categoryResults: Array<CategoryResults>): JSX.Element => {
+    const attempt = parseAttemptColumn(columnType);
+    if (attempt !== null) {
+      return this.renderAttemptField(entry, attempt.lift, attempt.attemptOneIndexed, columnType);
+    }
+    const bestLift = parseBestColumn(columnType);
+    if (bestLift !== null) {
+      return this.renderBest3AttemptField(entry, bestLift, columnType);
+    }
+
     switch (columnType) {
       case "Lifter": {
         let cell: string | JSX.Element = entry.name;
@@ -302,34 +331,6 @@ class LiftingTable extends React.Component<Props> {
       }
       case "Age":
         return <td key={columnType}>{entry.age}</td>;
-      case "S1":
-        return this.renderAttemptField(entry, "S", 1, columnType);
-      case "S2":
-        return this.renderAttemptField(entry, "S", 2, columnType);
-      case "S3":
-        return this.renderAttemptField(entry, "S", 3, columnType);
-      case "S4":
-        return this.renderAttemptField(entry, "S", 4, columnType);
-      case "B1":
-        return this.renderAttemptField(entry, "B", 1, columnType);
-      case "B2":
-        return this.renderAttemptField(entry, "B", 2, columnType);
-      case "B3":
-        return this.renderAttemptField(entry, "B", 3, columnType);
-      case "B4":
-        return this.renderAttemptField(entry, "B", 4, columnType);
-      case "D1":
-        return this.renderAttemptField(entry, "D", 1, columnType);
-      case "D2":
-        return this.renderAttemptField(entry, "D", 2, columnType);
-      case "D3":
-        return this.renderAttemptField(entry, "D", 3, columnType);
-      case "D4":
-        return this.renderAttemptField(entry, "D", 4, columnType);
-      case "BestSquat":
-        return this.renderBest3AttemptField(entry, "S", columnType);
-      case "BestBench":
-        return this.renderBest3AttemptField(entry, "B", columnType);
       case "Spacer1": // fallthrough
       case "Spacer2":
         return <td key={columnType} className={styles.spacerCell} />;
@@ -340,7 +341,7 @@ class LiftingTable extends React.Component<Props> {
       }
       case "ProjectedPoints": {
         const totalKg: number = getProjectedTotalKg(this.props.meet, entry);
-        const event = entry.events.length > 0 ? entry.events[0] : "SBD";
+        const event = entry.events.length > 0 ? entry.events[0] : getFullEventForSport(this.props.meet.sport);
         const points: number = getPoints(this.props.meet.formula, entry, event, totalKg, this.props.meet.inKg);
 
         // Normally this column is hidden for "Total", but it's handled just in case.
@@ -352,11 +353,11 @@ class LiftingTable extends React.Component<Props> {
       case "FinalTotal": {
         const totalKg = getFinalTotalKg(this.props.meet, entry);
         const asNumber = this.props.meet.inKg ? totalKg : kg2lbs(totalKg);
-        return <td key={columnType}>{totalKg === 0 ? null : displayWeight(asNumber, this.props.language)}</td>;
+        return <td key={columnType}>{hasFinalTotal(entry) ? displayWeight(asNumber, this.props.language) : null}</td>;
       }
       case "FinalPoints": {
         const totalKg: number = getFinalTotalKg(this.props.meet, entry);
-        const event = entry.events.length > 0 ? entry.events[0] : "SBD";
+        const event = entry.events.length > 0 ? entry.events[0] : getFullEventForSport(this.props.meet.sport);
         const points: number = getPoints(this.props.meet.formula, entry, event, totalKg, this.props.meet.inKg);
 
         // Normally this column is hidden for "Total", but it's handled just in case.
@@ -367,7 +368,7 @@ class LiftingTable extends React.Component<Props> {
       }
       case "Place": {
         // If the lifter has no total, then don't report a place.
-        if (getFinalTotalKg(this.props.meet, entry) === 0) return <td key={columnType} />;
+        if (!hasFinalTotal(entry)) return <td key={columnType} />;
 
         // If the lifter is a guest, they cannot place, so just display the guest symbol.
         if (entry.guest) return <td key={columnType}>{getString("results.lifter-guest", this.props.language)}</td>;
@@ -401,7 +402,7 @@ class LiftingTable extends React.Component<Props> {
         return <td key={columnType} />; // Shouldn't happen.
       }
       default:
-        checkExhausted(columnType);
+        // Attempt and best-lift columns were handled above.
         return <td key={columnType} />;
     }
   };
@@ -432,7 +433,36 @@ class LiftingTable extends React.Component<Props> {
     return rows;
   };
 
+  getAttemptHeaderLabel = (lift: Lift, attemptOneIndexed: number) => {
+    // The powerlifts keep their own, already-translated headers like "S1".
+    if (lift === "S" || lift === "B" || lift === "D") {
+      const id = `lifting.column-${lift.toLowerCase()}${attemptOneIndexed}` as TranslationId;
+      return <LocalizedString id={id} />;
+    }
+    return localizeLiftShort(lift, this.props.language) + displayNumber(attemptOneIndexed, this.props.language);
+  };
+
+  getBestHeaderLabel = (lift: Lift) => {
+    switch (lift) {
+      case "S":
+        return <LocalizedString id="lifting.column-bestsquat" />;
+      case "B":
+        return <LocalizedString id="lifting.column-bestbench" />;
+      default:
+        return localizeLift(lift, this.props.language);
+    }
+  };
+
   getColumnHeaderLabel = (columnType: ColumnType) => {
+    const attempt = parseAttemptColumn(columnType);
+    if (attempt !== null) {
+      return this.getAttemptHeaderLabel(attempt.lift, attempt.attemptOneIndexed);
+    }
+    const bestLift = parseBestColumn(columnType);
+    if (bestLift !== null) {
+      return this.getBestHeaderLabel(bestLift);
+    }
+
     switch (columnType) {
       case "Lifter":
         return <LocalizedString id="lifting.column-lifter" />;
@@ -448,34 +478,6 @@ class LiftingTable extends React.Component<Props> {
         return <LocalizedString id="lifting.column-equipment" />;
       case "Age":
         return <LocalizedString id="lifting.column-age" />;
-      case "S1":
-        return <LocalizedString id="lifting.column-s1" />;
-      case "S2":
-        return <LocalizedString id="lifting.column-s2" />;
-      case "S3":
-        return <LocalizedString id="lifting.column-s3" />;
-      case "S4":
-        return <LocalizedString id="lifting.column-s4" />;
-      case "B1":
-        return <LocalizedString id="lifting.column-b1" />;
-      case "B2":
-        return <LocalizedString id="lifting.column-b2" />;
-      case "B3":
-        return <LocalizedString id="lifting.column-b3" />;
-      case "B4":
-        return <LocalizedString id="lifting.column-b4" />;
-      case "D1":
-        return <LocalizedString id="lifting.column-d1" />;
-      case "D2":
-        return <LocalizedString id="lifting.column-d2" />;
-      case "D3":
-        return <LocalizedString id="lifting.column-d3" />;
-      case "D4":
-        return <LocalizedString id="lifting.column-d4" />;
-      case "BestSquat":
-        return <LocalizedString id="lifting.column-bestsquat" />;
-      case "BestBench":
-        return <LocalizedString id="lifting.column-bestbench" />;
       case "Spacer1": // fallthrough
       case "Spacer2":
         return "";
@@ -490,7 +492,6 @@ class LiftingTable extends React.Component<Props> {
       case "Place":
         return <LocalizedString id="lifting.column-place" />;
       default:
-        checkExhausted(columnType);
         return "";
     }
   };
@@ -515,31 +516,28 @@ class LiftingTable extends React.Component<Props> {
       }
     }
 
-    // Select lift columns based off the current lift.
-    if (this.props.lifting.lift === "S") {
-      columns.push("Spacer1");
-      columns.push("S1", "S2", "S3");
-      if (this.props.attemptOneIndexed === 4) {
-        columns.push("S4");
-      }
-      columns.push("Spacer2");
-      columns.push("B1", "D1");
-    } else if (this.props.lifting.lift === "B") {
-      columns.push("BestSquat", "Spacer1", "B1", "B2", "B3");
-      if (this.props.attemptOneIndexed === 4) {
-        columns.push("B4");
-      }
-      columns.push("Spacer2", "D1");
-    } else if (this.props.lifting.lift === "D") {
-      columns.push("BestSquat", "BestBench", "Spacer1", "D1", "D2", "D3");
-      if (this.props.attemptOneIndexed === 4) {
-        columns.push("D4");
-      }
-      columns.push("Spacer2");
+    // Select lift columns based off the current lift:
+    // best results of finished lifts, attempts of the current lift,
+    // then openers of the lifts still to come.
+    const lifts = getLiftsForSport(this.props.meet.sport);
+    const currentLift = this.props.lifting.lift;
+    const currentIndex = lifts.indexOf(currentLift);
+    for (let i = 0; i < currentIndex; i++) {
+      columns.push(bestColumn(lifts[i]));
+    }
+    columns.push("Spacer1");
+    columns.push(attemptColumn(currentLift, 1), attemptColumn(currentLift, 2), attemptColumn(currentLift, 3));
+    if (this.props.attemptOneIndexed === 4) {
+      columns.push(attemptColumn(currentLift, 4));
+    }
+    columns.push("Spacer2");
+    for (let i = currentIndex + 1; i < lifts.length; i++) {
+      columns.push(attemptColumn(lifts[i], 1));
     }
 
-    // Use projected totals for everything before 2nd attempt deadlifts.
-    const useProjected = this.props.lifting.lift !== "D" || this.props.attemptOneIndexed < 2;
+    // Use projected totals for everything before 2nd attempts of the last lift.
+    const lastLift = lifts[lifts.length - 1];
+    const useProjected = currentLift !== lastLift || this.props.attemptOneIndexed < 2;
     columns.push(useProjected ? "ProjectedTotal" : "FinalTotal");
     if (this.props.meet.formula !== "Total") {
       columns.push(useProjected ? "ProjectedPoints" : "FinalPoints");

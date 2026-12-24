@@ -26,12 +26,13 @@ import Button from "react-bootstrap/Button";
 
 import LocalizedString from "../translations/LocalizedString";
 
-import { randomAttempt, randomAttemptWithMin } from "./RandomizeHelpers";
+import { randomAttempt, randomAttemptWithMin, randomStreetliftingAttempt } from "./RandomizeHelpers";
 
 import { markLift, enterAttempt } from "../../actions/liftingActions";
 
 import { GlobalState, MeetState, RegistrationState } from "../../types/stateTypes";
 import { Lift } from "../../types/dataTypes";
+import { attemptKg, getLiftsForSport } from "../../logic/sport";
 
 interface StateProps {
   meet: MeetState;
@@ -50,9 +51,18 @@ class RandomizeLiftingButton extends React.Component<Props> {
     super(props);
     this.randomizeLifting = this.randomizeLifting.bind(this);
   }
+  // Picks the next attempt: heavier than the last, in the sport's increments.
+  nextAttempt(lift: Lift, inKg: boolean, previous: number): number {
+    if (this.props.meet.sport === "streetlifting") {
+      return randomStreetliftingAttempt(lift, attemptKg(previous) + 1.25);
+    }
+    return randomAttemptWithMin(inKg, previous + 1);
+  }
+
   setLiftsForLift(entryId: number, lift: Lift, inKg: boolean) {
     // enter opener
-    const firstAttempt = randomAttempt(inKg);
+    const firstAttempt =
+      this.props.meet.sport === "streetlifting" ? randomStreetliftingAttempt(lift) : randomAttempt(inKg);
     this.props.enterAttempt(entryId, lift, 1, firstAttempt);
 
     // set random chance of failing attempt
@@ -67,7 +77,7 @@ class RandomizeLiftingButton extends React.Component<Props> {
 
     if (success) {
       // increase attempt if opener was successful
-      secondAttempt = randomAttemptWithMin(inKg, firstAttempt + 1);
+      secondAttempt = this.nextAttempt(lift, inKg, firstAttempt);
     }
     this.props.enterAttempt(entryId, lift, 2, secondAttempt);
 
@@ -81,7 +91,7 @@ class RandomizeLiftingButton extends React.Component<Props> {
     let thirdAttempt = secondAttempt;
     if (success) {
       // increment weight for 3rd
-      thirdAttempt = randomAttemptWithMin(inKg, secondAttempt + 1);
+      thirdAttempt = this.nextAttempt(lift, inKg, secondAttempt);
     }
     this.props.enterAttempt(entryId, lift, 3, thirdAttempt);
 
@@ -98,33 +108,11 @@ class RandomizeLiftingButton extends React.Component<Props> {
     for (let i = 0; i < entries.length; i++) {
       const entry = entries[i];
 
-      // Figure out which events we're generating lift data for.
-      let hasSquat = false;
-      let hasBench = false;
-      let hasDeadlift = false;
-
-      for (let j = 0; j < entry.events.length; j++) {
-        const e = entry.events[j];
-        if (e.includes("S")) {
-          hasSquat = true;
+      // Set 1st, 2nd, and 3rd for each lift in the lifter's events.
+      for (const lift of getLiftsForSport(this.props.meet.sport)) {
+        if (entry.events.some((event) => event.includes(lift))) {
+          this.setLiftsForLift(entry.id, lift, inKg);
         }
-        if (e.includes("B")) {
-          hasBench = true;
-        }
-        if (e.includes("D")) {
-          hasDeadlift = true;
-        }
-      }
-
-      // Set 1st, 2nd, and 3rd for each lift.
-      if (hasSquat) {
-        this.setLiftsForLift(entry.id, "S", inKg);
-      }
-      if (hasBench) {
-        this.setLiftsForLift(entry.id, "B", inKg);
-      }
-      if (hasDeadlift) {
-        this.setLiftsForLift(entry.id, "D", inKg);
       }
     }
   };

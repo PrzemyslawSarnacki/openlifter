@@ -29,12 +29,13 @@ import Form from "react-bootstrap/Form";
 
 import { globalFocusAttemptInputId } from "./LiftingTable";
 
-import { getString, localizeFlight } from "../../logic/strings";
+import { getString, localizeFlight, localizeLift } from "../../logic/strings";
 import { displayNumber } from "../../logic/units";
 
 import { markLift, overrideAttempt, overrideEntryId, setLiftingGroup } from "../../actions/liftingActions";
 
-import { Entry, Flight, Language, Lift } from "../../types/dataTypes";
+import { Entry, Flight, Language, Lift, Sport } from "../../types/dataTypes";
+import { getLiftsForSport } from "../../logic/sport";
 import { GlobalState, LiftingState } from "../../types/stateTypes";
 
 import styles from "./LiftingFooter.module.scss";
@@ -54,6 +55,7 @@ interface StateProps {
   lengthDays: number;
   platformsOnDays: ReadonlyArray<number>;
   allow4thAttempts: boolean;
+  sport: Sport;
   language: Language;
 }
 
@@ -67,6 +69,20 @@ interface DispatchProps {
 type Props = OwnProps & StateProps & DispatchProps;
 
 class LiftingFooter extends React.Component<Props> {
+  getLiftOptionLabel = (lift: Lift): string => {
+    const language = this.props.language;
+    switch (lift) {
+      case "S":
+        return getString("lifting.footer-squat", language);
+      case "B":
+        return getString("lifting.footer-bench", language);
+      case "D":
+        return getString("lifting.footer-deadlift", language);
+      default:
+        return localizeLift(lift, language);
+    }
+  };
+
   constructor(props: Props) {
     super(props);
 
@@ -304,17 +320,11 @@ class LiftingFooter extends React.Component<Props> {
       );
     }
 
-    const liftOptions = [
-      <option key={"S"} value={"S"}>
-        {getString("lifting.footer-squat", language)}
-      </option>,
-      <option key={"B"} value={"B"}>
-        {getString("lifting.footer-bench", language)}
-      </option>,
-      <option key={"D"} value={"D"}>
-        {getString("lifting.footer-deadlift", language)}
-      </option>,
-    ];
+    const liftOptions = getLiftsForSport(this.props.sport).map((lift) => (
+      <option key={lift} value={lift}>
+        {this.getLiftOptionLabel(lift)}
+      </option>
+    ));
 
     const flightOptions = [];
     const flightTemplate = getString("lifting.footer-flight-template", language);
@@ -440,6 +450,7 @@ const mapStateToProps = (state: GlobalState) => {
     lengthDays: state.meet.lengthDays,
     platformsOnDays: state.meet.platformsOnDays,
     allow4thAttempts: state.meet.allow4thAttempts,
+    sport: state.meet.sport,
     lifting: state.lifting,
     language: state.language,
   };

@@ -251,3 +251,49 @@ describe("loadRegistrations", () => {
     expect(typeof entries).toEqual("object");
   });
 });
+
+describe("loadRegistrations for streetlifting", () => {
+  const makeStreetState = (language) => {
+    // Copy, since the default state shares the reducer's initial objects.
+    const state = makeState(language);
+    return { ...state, meet: { ...state.meet, sport: "streetlifting" } };
+  };
+
+  it("loads the streetlifting example, with a bodyweight muscle-up opener", () => {
+    const csv = new Csv().fromString(makeExampleRegistrationsCsv("en", "streetlifting"));
+    const entries = loadRegistrations(makeStreetState("en"), csv, "en");
+    expect(Array.isArray(entries)).toBe(true);
+
+    const entry = entries[0];
+    expect(entry.events).toEqual(["MPIS"]);
+    expect(entry.equipment).toEqual("Bare");
+    expect(entry.muscleupKg[0]).toBeLessThan(0); // Declared at bodyweight.
+    expect(entry.pullupKg[0]).toEqual(40);
+    expect(entry.dipsKg[0]).toEqual(60);
+    expect(entry.squatKg[0]).toEqual(150);
+  });
+
+  it("reads D as Dips in streetlifting events", () => {
+    const csv = new Csv().fromString(makeExampleRegistrationsCsv("en", "streetlifting"));
+    csv.rows[0][csv.index("Event1")] = "PD";
+    const entries = loadRegistrations(makeStreetState("en"), csv, "en");
+    expect(entries[0].events).toEqual(["PI"]);
+    // Openers for lifts outside the event are ignored.
+    expect(entries[0].muscleupKg[0]).toEqual(0);
+    expect(entries[0].squatKg[0]).toEqual(0);
+  });
+
+  it("rejects powerlifting events, listing the streetlifting ones", () => {
+    const csv = new Csv().fromString(makeExampleRegistrationsCsv("en", "streetlifting"));
+    csv.rows[0][csv.index("Event1")] = "SBD";
+    const error = loadRegistrations(makeStreetState("en"), csv, "en");
+    expect(typeof error).toEqual("string");
+    expect(error).toContain("MPDS");
+  });
+
+  it("still requires Equipment for powerlifting", () => {
+    const csv = new Csv().fromString(makeExampleRegistrationsCsv("en", "streetlifting"));
+    const error = loadRegistrations(makeState("en"), csv, "en");
+    expect(typeof error).toEqual("string");
+  });
+});

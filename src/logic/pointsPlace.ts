@@ -24,6 +24,7 @@
 // which have slightly different needs.
 
 import { getFinalEventTotalKg } from "./entry";
+import { getEventSortOrder as getEventSortOrderForSports, isRisFormula } from "./sport";
 
 // Import points formulas.
 import { getAgeAdjustedPoints } from "./coefficients/coefficients";
@@ -74,11 +75,13 @@ const sortByFormulaPlaceInCategory = (
   // Pre-calculate all the points into an array to avoid computing them multiple
   // times in the sort.
   const memoizedPoints = new Array(entries.length);
+  const memoizedTotals = new Array(entries.length);
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
     //TODO - pass MeetState
     const totalKg = getFinalEventTotalKg(meetState, entry, category.event);
 
+    memoizedTotals[i] = totalKg;
     memoizedPoints[i] = getAgeAdjustedPoints(ageCoefficients, meetDate, formula, entry, category.event, totalKg, inKg);
   }
 
@@ -105,6 +108,13 @@ const sortByFormulaPlaceInCategory = (
     const bPoints = memoizedPoints[bIndex];
     if (aPoints !== bPoints) return bPoints - aPoints;
 
+    // Streetlifting breaks RIS ties by Total, higher sorting lower.
+    if (isRisFormula(formula)) {
+      const aTotal = memoizedTotals[aIndex];
+      const bTotal = memoizedTotals[bIndex];
+      if (aTotal !== bTotal) return bTotal - aTotal;
+    }
+
     // If points are equal, sort by Bodyweight, lower sorting lower.
     if (a.bodyweightKg !== b.bodyweightKg) return a.bodyweightKg - b.bodyweightKg;
 
@@ -117,7 +127,7 @@ const sortByFormulaPlaceInCategory = (
 
 // Determines the sort order by Event.
 const getEventSortOrder = (ev: Event): number => {
-  return ["SBD", "BD", "SB", "SD", "S", "B", "D"].indexOf(ev);
+  return getEventSortOrderForSports(ev);
 };
 
 // Determines the sort order by Equipment.

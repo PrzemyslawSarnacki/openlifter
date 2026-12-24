@@ -33,7 +33,8 @@ import BarLoad from "./BarLoad";
 import styles from "./LeftCard.module.scss";
 
 import { Entry, Language, LoadedPlate, Plate } from "../../types/dataTypes";
-import { GlobalState, LiftingState, RegistrationState } from "../../types/stateTypes";
+import { GlobalState, LiftingState, MeetState, RegistrationState } from "../../types/stateTypes";
+import { attemptKg, getBarAndCollarsWeightKg, isAttemptDeclared, isBeltLift } from "../../logic/sport";
 
 interface OwnProps {
   attemptOneIndexed: number;
@@ -46,9 +47,7 @@ interface OwnProps {
 interface StateProps {
   inKg: boolean;
   showAlternateUnits: boolean;
-  squatBarAndCollarsWeightKg: number;
-  benchBarAndCollarsWeightKg: number;
-  deadliftBarAndCollarsWeightKg: number;
+  meet: MeetState;
   plates: ReadonlyArray<Plate>;
   registration: RegistrationState;
   lifting: LiftingState;
@@ -61,6 +60,7 @@ interface BarLoadOptions {
   weightKg: number;
   weightLbs: number;
   rackInfo: string;
+  declared: boolean; // Whether an attempt was declared, possibly at bodyweight (0kg).
 }
 
 class LeftCard extends React.Component<Props> {
@@ -70,33 +70,25 @@ class LeftCard extends React.Component<Props> {
 
     // Defaults, in case of no lifter.
     if (entryId === null || entryId === undefined || attemptOneIndexed === null || attemptOneIndexed === undefined) {
-      return { weightKg: 0, weightLbs: 0, rackInfo: "" };
+      return { weightKg: 0, weightLbs: 0, rackInfo: "", declared: false };
     }
 
     const idx = this.props.registration.lookup[entryId];
     const entry = this.props.registration.entries[idx];
 
-    const weightKg = entry[fieldKg][attemptOneIndexed - 1];
+    const storedKg = entry[fieldKg][attemptOneIndexed - 1];
+    const weightKg = attemptKg(storedKg);
     const weightLbs = kg2lbs(weightKg);
 
     let rackInfo = "";
     if (lift === "S") rackInfo = entry.squatRackInfo;
     if (lift === "B") rackInfo = entry.benchRackInfo;
 
-    return { weightKg, weightLbs, rackInfo };
+    return { weightKg, weightLbs, rackInfo, declared: isAttemptDeclared(storedKg) };
   };
 
   getBarAndCollarsWeightKg = (): number => {
-    switch (this.props.lifting.lift) {
-      case "S":
-        return this.props.squatBarAndCollarsWeightKg;
-      case "B":
-        return this.props.benchBarAndCollarsWeightKg;
-      case "D":
-        return this.props.deadliftBarAndCollarsWeightKg;
-      default:
-        return 0;
-    }
+    return getBarAndCollarsWeightKg(this.props.meet, this.props.lifting.lift);
   };
 
   render() {
@@ -109,6 +101,7 @@ class LeftCard extends React.Component<Props> {
     const weightLbsText = displayWeightOnePlace(current.weightLbs, language);
 
     const barAndCollarsWeightKg = this.getBarAndCollarsWeightKg();
+    const isBelt = isBeltLift(this.props.lifting.lift);
 
     // Calculate both loadings.
     const currentLoading: Array<LoadedPlate> = selectPlates(
@@ -116,12 +109,14 @@ class LeftCard extends React.Component<Props> {
       barAndCollarsWeightKg,
       this.props.plates,
       this.props.inKg,
+      isBelt,
     );
     const nextLoading: Array<LoadedPlate> = selectPlates(
       next.weightKg,
       barAndCollarsWeightKg,
       this.props.plates,
       this.props.inKg,
+      isBelt,
     );
 
     // Set the next loading relative to the current loading.
@@ -135,28 +130,27 @@ class LeftCard extends React.Component<Props> {
       nextEntryName = this.props.registration.entries[idx].name;
     }
 
-    const nextBarLoad =
-      next.weightKg === 0 ? undefined : (
-        <div className={styles.loadingBar}>
-          <div className={styles.nextText}>
-            <FormattedMessage
-              id="lifting.next-up"
-              defaultMessage="NEXT UP – {lifter}"
-              values={{
-                lifter: nextEntryName,
-              }}
-            />
-          </div>
-          <div className={styles.barArea}>
-            <BarLoad
-              key={String(next.weightKg) + next.rackInfo}
-              loading={nextLoading}
-              rackInfo={next.rackInfo}
-              inKg={this.props.inKg}
-            />
-          </div>
+    const nextBarLoad = !next.declared ? undefined : (
+      <div className={styles.loadingBar}>
+        <div className={styles.nextText}>
+          <FormattedMessage
+            id="lifting.next-up"
+            defaultMessage="NEXT UP – {lifter}"
+            values={{
+              lifter: nextEntryName,
+            }}
+          />
         </div>
-      );
+        <div className={styles.barArea}>
+          <BarLoad
+            key={String(next.weightKg) + next.rackInfo}
+            loading={nextLoading}
+            rackInfo={next.rackInfo}
+            inKg={this.props.inKg}
+          />
+        </div>
+      </div>
+    );
 
     let attemptTemplate = "";
     if (this.props.inKg) {
@@ -200,9 +194,7 @@ const mapStateToProps = (state: GlobalState): StateProps => {
   return {
     inKg: state.meet.inKg,
     showAlternateUnits: state.meet.showAlternateUnits,
-    squatBarAndCollarsWeightKg: state.meet.squatBarAndCollarsWeightKg,
-    benchBarAndCollarsWeightKg: state.meet.benchBarAndCollarsWeightKg,
-    deadliftBarAndCollarsWeightKg: state.meet.deadliftBarAndCollarsWeightKg,
+    meet: state.meet,
     plates: state.meet.plates,
     registration: state.registration,
     lifting: state.lifting,

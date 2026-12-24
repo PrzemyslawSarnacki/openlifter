@@ -22,9 +22,10 @@ import { FormattedMessage } from "react-intl";
 
 import Table from "react-bootstrap/Table";
 
-import { getString } from "../../logic/strings";
+import { getString, localizeLift } from "../../logic/strings";
+import { getWeighinsColumns } from "./columns";
 
-import { Entry, Language } from "../../types/dataTypes";
+import { Entry, Language, Sport } from "../../types/dataTypes";
 import { GlobalState } from "../../types/stateTypes";
 
 interface OwnProps {
@@ -35,6 +36,7 @@ interface OwnProps {
 
 interface StateProps {
   inKg: boolean;
+  sport: Sport;
   language: Language;
 }
 
@@ -61,10 +63,68 @@ class LifterTable extends React.Component<Props> {
 
     const inKg = this.props.inKg;
 
+    const language = this.props.language;
     const bodyweightId = inKg ? "weigh-ins.bodyweight-header-kg" : "weigh-ins.bodyweight-header-lbs";
-    const squatId = inKg ? "weigh-ins.squat-header-kg" : "weigh-ins.squat-header-lbs";
-    const benchId = inKg ? "weigh-ins.bench-header-kg" : "weigh-ins.bench-header-lbs";
-    const deadliftId = inKg ? "weigh-ins.deadlift-header-kg" : "weigh-ins.deadlift-header-lbs";
+
+    const liftColumns = getWeighinsColumns(this.props.sport).map((column) => {
+      const key = column.kind + column.lift;
+      if (column.kind === "rack") {
+        switch (column.lift) {
+          case "S":
+            return (
+              <th key={key} style={shortStyle}>
+                <FormattedMessage id="weigh-ins.squat-rack-header" defaultMessage="Squat Rack" />
+              </th>
+            );
+          case "B":
+            return (
+              <th key={key} style={shortStyle}>
+                <FormattedMessage id="weigh-ins.bench-rack-header" defaultMessage="Bench Rack" />
+              </th>
+            );
+          default:
+            return <th key={key} style={shortStyle} />;
+        }
+      }
+
+      // Openers for the powerlifts keep their own, already-translated headers.
+      switch (column.lift) {
+        case "S":
+          if (this.props.sport === "powerlifting") {
+            return (
+              <th key={key} style={shortStyle}>
+                {getString(inKg ? "weigh-ins.squat-header-kg" : "weigh-ins.squat-header-lbs", language)}
+              </th>
+            );
+          }
+          break;
+        case "B":
+          return (
+            <th key={key} style={shortStyle}>
+              {getString(inKg ? "weigh-ins.bench-header-kg" : "weigh-ins.bench-header-lbs", language)}
+            </th>
+          );
+        case "D":
+          return (
+            <th key={key} style={shortStyle}>
+              {getString(inKg ? "weigh-ins.deadlift-header-kg" : "weigh-ins.deadlift-header-lbs", language)}
+            </th>
+          );
+        default:
+          break;
+      }
+
+      // Streetlifting openers are weights added to bodyweight.
+      const template = getString(
+        inKg ? "weigh-ins.opener-added-header-kg" : "weigh-ins.opener-added-header-lbs",
+        language,
+      );
+      return (
+        <th key={key} style={shortStyle}>
+          {template.replace("{lift}", localizeLift(column.lift, language))}
+        </th>
+      );
+    });
 
     return (
       <tr>
@@ -74,19 +134,11 @@ class LifterTable extends React.Component<Props> {
         <th style={shortStyle}>
           <FormattedMessage id="weigh-ins.platform-flight" defaultMessage="Flight" />
         </th>
-        <th>{getString("lifting.column-lifter", this.props.language)}</th>
+        <th>{getString("lifting.column-lifter", language)}</th>
 
-        <th style={shortStyle}>{getString("common.age", this.props.language)}</th>
-        <th style={shortStyle}>{getString(bodyweightId, this.props.language)}</th>
-        <th style={shortStyle}>
-          <FormattedMessage id="weigh-ins.squat-rack-header" defaultMessage="Squat Rack" />
-        </th>
-        <th style={shortStyle}>{getString(squatId, this.props.language)}</th>
-        <th style={shortStyle}>
-          <FormattedMessage id="weigh-ins.bench-rack-header" defaultMessage="Bench Rack" />
-        </th>
-        <th style={shortStyle}>{getString(benchId, this.props.language)}</th>
-        <th style={shortStyle}>{getString(deadliftId, this.props.language)}</th>
+        <th style={shortStyle}>{getString("common.age", language)}</th>
+        <th style={shortStyle}>{getString(bodyweightId, language)}</th>
+        {liftColumns}
       </tr>
     );
   };
@@ -103,6 +155,7 @@ class LifterTable extends React.Component<Props> {
 
 const mapStateToProps = (state: GlobalState): StateProps => ({
   inKg: state.meet.inKg,
+  sport: state.meet.sport,
   language: state.language,
 });
 

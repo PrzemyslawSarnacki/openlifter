@@ -24,7 +24,8 @@ import { getString } from "../../logic/strings";
 import { kg2lbs, lbs2kg } from "../../logic/units";
 
 import { Language, Lift, Validation } from "../../types/dataTypes";
-import { GlobalState } from "../../types/stateTypes";
+import { GlobalState, MeetState } from "../../types/stateTypes";
+import { getBarAndCollarsWeightKg, isBeltLift } from "../../logic/sport";
 import { checkExhausted } from "../../types/utils";
 import { Dispatch } from "redux";
 import { SetBarAndCollarsWeightKgAction } from "../../types/actionTypes";
@@ -36,9 +37,7 @@ interface OwnProps {
 
 interface StateProps {
   inKg: boolean;
-  squatBarAndCollarsWeightKg: number;
-  benchBarAndCollarsWeightKg: number;
-  deadliftBarAndCollarsWeightKg: number;
+  meet: MeetState;
   language: Language;
 }
 
@@ -67,22 +66,17 @@ class BarAndCollarsWeightKg extends React.Component<Props, InternalState> {
   }
 
   getInitialBarAndCollarsWeightKg = (lift: Lift): number => {
-    switch (lift) {
-      case "S":
-        return this.props.squatBarAndCollarsWeightKg;
-      case "B":
-        return this.props.benchBarAndCollarsWeightKg;
-      case "D":
-        return this.props.deadliftBarAndCollarsWeightKg;
-      default:
-        checkExhausted(lift);
-        return 0;
-    }
+    return getBarAndCollarsWeightKg(this.props.meet, lift);
   };
 
   validate = (n: number): Validation => {
     // Don't use isInteger() since decimals are allowed.
-    if (isNaN(n) || !isFinite(n) || n < 5 || n > 1000) {
+    if (isNaN(n) || !isFinite(n) || n > 1000) {
+      return "error";
+    }
+    // A bar weighs something, but plates may hang from a belt that isn't counted.
+    const minimum = isBeltLift(this.props.lift) ? 0 : 5;
+    if (n < minimum) {
       return "error";
     }
     return "success";
@@ -115,6 +109,12 @@ class BarAndCollarsWeightKg extends React.Component<Props, InternalState> {
         } else {
           return getString("meet-setup.bar-weight-deadlift-lbs", language);
         }
+      case "M":
+        return getString(inKg ? "meet-setup.belt-weight-muscleup-kg" : "meet-setup.belt-weight-muscleup-lbs", language);
+      case "P":
+        return getString(inKg ? "meet-setup.belt-weight-pullup-kg" : "meet-setup.belt-weight-pullup-lbs", language);
+      case "I":
+        return getString(inKg ? "meet-setup.belt-weight-dips-kg" : "meet-setup.belt-weight-dips-lbs", language);
       default:
         checkExhausted(lift);
         return "";
@@ -125,7 +125,7 @@ class BarAndCollarsWeightKg extends React.Component<Props, InternalState> {
     return (
       <NumberInput
         initialValue={this.state.initialValue}
-        step={2.5}
+        step={isBeltLift(this.props.lift) ? 0.5 : 2.5}
         validate={this.validate}
         onChange={this.handleChange}
         label={this.getLiftLabel(this.props.lift, this.props.inKg, this.props.language)}
@@ -136,9 +136,7 @@ class BarAndCollarsWeightKg extends React.Component<Props, InternalState> {
 
 const mapStateToProps = (state: GlobalState): StateProps => ({
   inKg: state.meet.inKg,
-  squatBarAndCollarsWeightKg: state.meet.squatBarAndCollarsWeightKg,
-  benchBarAndCollarsWeightKg: state.meet.benchBarAndCollarsWeightKg,
-  deadliftBarAndCollarsWeightKg: state.meet.deadliftBarAndCollarsWeightKg,
+  meet: state.meet,
   language: state.language,
 });
 

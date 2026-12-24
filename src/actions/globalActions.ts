@@ -18,12 +18,14 @@
 
 import { OverwriteStoreAction } from "../types/actionTypes";
 import { GlobalState } from "../types/stateTypes";
+import { migrateState } from "../logic/migrate";
 
 // Overwrites the entire Redux store, handled separately by each reducer.
 // This is used to implement "Load from File" functionality.
 export const overwriteStore = (store: GlobalState): OverwriteStoreAction => {
   return {
     type: "OVERWRITE_STORE",
-    store: store,
+    // Files saved by older versions of OpenLifter may lack newer fields.
+    store: migrateState(store),
   };
 };

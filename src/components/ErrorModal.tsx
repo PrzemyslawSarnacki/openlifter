@@ -49,7 +49,7 @@ class ErrorModal extends React.Component<Props> {
           <Modal.Title>{this.props.title}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <p>{this.props.error}</p>
+          <p style={{ whiteSpace: "pre-line" }}>{this.props.error}</p>
         </Modal.Body>
         <Modal.Footer>
           <Button variant="info" onClick={this.props.close}>

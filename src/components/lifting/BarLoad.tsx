@@ -24,6 +24,7 @@ import { connect } from "react-redux";
 import { FormattedMessage } from "react-intl";
 
 import { displayWeight } from "../../logic/units";
+import { isBeltLift } from "../../logic/sport";
 import { PlateColors } from "../../constants/plateColors";
 
 import { Language, Lift, LoadedPlate } from "../../types/dataTypes";
@@ -149,7 +150,7 @@ interface RackInfoProps {
 
 const RackInfoDiv: React.FC<RackInfoProps> = ({ lift, rackInfo }) => {
   // Only show rack info for lifts that use a rack.
-  if (lift === "D") return null;
+  if (lift !== "S" && lift !== "B") return null;
 
   return (
     <div key={rackInfo} className={styles.rackInfo}>
@@ -177,15 +178,27 @@ interface StateProps {
 
 type Props = OwnProps & StateProps;
 
-const BarLoad: React.FC<Props> = ({ lift, loading, inKg, language, rackInfo }) => (
-  <div className={styles.container}>
-    <div className={styles.bar} />
-    <PlatesDiv loading={loading} inKg={inKg} language={language} />
-    <div className={styles.collar} />
-    <div className={styles.bar} />
-    <RackInfoDiv lift={lift} rackInfo={rackInfo} />
-  </div>
-);
+const BarLoad: React.FC<Props> = ({ lift, loading, inKg, language, rackInfo }) => {
+  // Streetlifting belt lifts hang every plate from the chain of a dip belt.
+  if (isBeltLift(lift)) {
+    return (
+      <div className={styles.container}>
+        <div className={styles.chain} />
+        <PlatesDiv loading={loading} inKg={inKg} language={language} />
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.container}>
+      <div className={styles.bar} />
+      <PlatesDiv loading={loading} inKg={inKg} language={language} />
+      <div className={styles.collar} />
+      <div className={styles.bar} />
+      <RackInfoDiv lift={lift} rackInfo={rackInfo} />
+    </div>
+  );
+};
 
 const mapStateToProps = (state: GlobalState): StateProps => ({
   lift: state.lifting.lift,

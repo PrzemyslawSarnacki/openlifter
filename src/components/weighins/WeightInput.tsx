@@ -31,6 +31,7 @@ import { updateRegistration } from "../../actions/registrationActions";
 import { enterAttempt } from "../../actions/liftingActions";
 
 import { liftToAttemptFieldName } from "../../logic/entry";
+import { attemptKg, isAttemptDeclared, toStoredAttemptKg } from "../../logic/sport";
 import { kg2lbs, lbs2kg, string2number, displayWeight } from "../../logic/units";
 
 import { Entry, Language, Lift, Validation } from "../../types/dataTypes";
@@ -78,7 +79,8 @@ class WeightInput extends React.Component<Props, InternalState> {
     this.handleChange = this.handleChange.bind(this);
     this.handleBlur = this.handleBlur.bind(this);
 
-    let weight = this.props.weightKg;
+    // A declared bodyweight attempt is stored as a sentinel, but displays as 0.
+    let weight = attemptKg(this.props.weightKg);
     if (!this.props.inKg) {
       weight = kg2lbs(weight);
     }
@@ -86,8 +88,8 @@ class WeightInput extends React.Component<Props, InternalState> {
     // Internal state, for purposes of validation.
     // To avoid confusion (auto-rounding) when typing, just store a String.
     this.state = {
-      // Prefer displaying an empty string to 0.0.
-      weightStr: weight === 0.0 ? "" : displayWeight(weight, props.language),
+      // Prefer displaying an empty string to 0.0, unless 0 was declared.
+      weightStr: isAttemptDeclared(this.props.weightKg) ? displayWeight(weight, props.language) : "",
     };
   }
 
@@ -117,7 +119,14 @@ class WeightInput extends React.Component<Props, InternalState> {
       return;
     }
 
-    const weightKg = this.props.inKg ? weightNum : lbs2kg(weightNum);
+    let weightKg = this.props.inKg ? weightNum : lbs2kg(weightNum);
+
+    // For attempts, an empty field clears the attempt, while a typed 0 declares
+    // a bodyweight attempt on lifts that allow one.
+    if (this.props.lift !== undefined && event.currentTarget.value.trim() !== "") {
+      weightKg = toStoredAttemptKg(this.props.lift, weightKg);
+    }
+
     if (this.props.weightKg === weightKg) {
       return;
     }

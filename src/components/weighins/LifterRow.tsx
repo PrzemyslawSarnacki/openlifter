@@ -28,14 +28,16 @@ import FormControl from "react-bootstrap/FormControl";
 import ValidatedInput from "../ValidatedInput";
 import WeightInput from "./WeightInput";
 
-import { getAge } from "../../logic/entry";
-import { getString, localizeFlight } from "../../logic/strings";
+import { getAge, liftToStatusFieldName } from "../../logic/entry";
+import { getString, localizeFlight, localizeLiftShort } from "../../logic/strings";
+import { isBeltLift } from "../../logic/sport";
+import { getWeighinsColumns } from "./columns";
 import { displayNumber } from "../../logic/units";
 import { validatePositiveInteger } from "../../validation/positiveInteger";
 
 import { updateRegistration } from "../../actions/registrationActions";
 
-import { Entry, Language, Validation } from "../../types/dataTypes";
+import { Entry, Language, Lift, Validation } from "../../types/dataTypes";
 import { GlobalState, MeetState } from "../../types/stateTypes";
 import { Dispatch } from "redux";
 import { assertFlight, assertString } from "../../types/utils";
@@ -104,6 +106,20 @@ class LifterRow extends React.Component<Props> {
     return pos;
   };
 
+  getOpenerPlaceholder = (lift: Lift): string => {
+    const language = this.props.language;
+    switch (lift) {
+      case "S":
+        return getString("weigh-ins.squat-placeholder", language);
+      case "B":
+        return getString("weigh-ins.bench-placeholder", language);
+      case "D":
+        return getString("weigh-ins.deadlift-placeholder", language);
+      default:
+        return localizeLiftShort(lift, language);
+    }
+  };
+
   validateRack = (value?: string): Validation => {
     if (value === "") return null;
     return "success";
@@ -114,26 +130,7 @@ class LifterRow extends React.Component<Props> {
     const entry = this.props.entry;
 
     // Check whether the event(s) include a given lift.
-    let hasSquat = false;
-    let hasBench = false;
-    let hasDeadlift = false;
-    for (let i = 0; i < entry.events.length; i++) {
-      const event = entry.events[i];
-      if (event.includes("S")) {
-        hasSquat = true;
-      }
-      if (event.includes("B")) {
-        hasBench = true;
-      }
-      if (event.includes("D")) {
-        hasDeadlift = true;
-      }
-    }
-
-    // Check whether the first attempt already occurred.
-    const disableSquatWeight = !hasSquat || entry.squatStatus[0] !== 0;
-    const disableBenchWeight = !hasBench || entry.benchStatus[0] !== 0;
-    const disableDeadliftWeight = !hasDeadlift || entry.deadliftStatus[0] !== 0;
+    const hasLift = (lift: Lift): boolean => entry.events.some((event) => event.includes(lift));
 
     // Only show the Flight selector if the Weigh-ins page is non-embedded.
     let flight: string | JSX.Element = localizeFlight(entry.flight, language);
@@ -193,58 +190,48 @@ class LifterRow extends React.Component<Props> {
           />
         </td>
 
-        <td>
-          <ValidatedInput
-            initialValue={entry.squatRackInfo}
-            placeholder={hasSquat ? getString("weigh-ins.squat-rack-placeholder", language) : undefined}
-            disabled={!hasSquat}
-            validate={this.validateRack}
-            onSuccess={this.updateRegistrationSquatRackInfo}
-          />
-        </td>
+        {getWeighinsColumns(this.props.meet.sport).map((column) => {
+          const lift = column.lift;
+          const key = column.kind + lift;
+          const liftIsContested = hasLift(lift);
 
-        <td>
-          <WeightInput
-            id={this.props.id}
-            lift="S"
-            multipleOf={2.5}
-            attemptOneIndexed={1}
-            placeholder={hasSquat ? getString("weigh-ins.squat-placeholder", language) : undefined}
-            disabled={disableSquatWeight}
-          />
-        </td>
+          if (column.kind === "rack") {
+            const isSquat = column.lift === "S";
+            return (
+              <td key={key}>
+                <ValidatedInput
+                  initialValue={isSquat ? entry.squatRackInfo : entry.benchRackInfo}
+                  placeholder={
+                    liftIsContested
+                      ? getString(
+                          isSquat ? "weigh-ins.squat-rack-placeholder" : "weigh-ins.bench-rack-placeholder",
+                          language,
+                        )
+                      : undefined
+                  }
+                  disabled={!liftIsContested}
+                  validate={this.validateRack}
+                  onSuccess={isSquat ? this.updateRegistrationSquatRackInfo : this.updateRegistrationBenchRackInfo}
+                />
+              </td>
+            );
+          }
 
-        <td>
-          <ValidatedInput
-            initialValue={entry.benchRackInfo}
-            placeholder={hasBench ? getString("weigh-ins.bench-rack-placeholder", language) : undefined}
-            disabled={!hasBench}
-            validate={this.validateRack}
-            onSuccess={this.updateRegistrationBenchRackInfo}
-          />
-        </td>
-
-        <td>
-          <WeightInput
-            id={this.props.id}
-            lift="B"
-            multipleOf={2.5}
-            attemptOneIndexed={1}
-            placeholder={hasBench ? getString("weigh-ins.bench-placeholder", language) : undefined}
-            disabled={disableBenchWeight}
-          />
-        </td>
-
-        <td>
-          <WeightInput
-            id={this.props.id}
-            lift="D"
-            multipleOf={2.5}
-            attemptOneIndexed={1}
-            placeholder={hasDeadlift ? getString("weigh-ins.deadlift-placeholder", language) : undefined}
-            disabled={disableDeadliftWeight}
-          />
-        </td>
+          // The opener can't change once the first attempt has been taken.
+          const firstAttemptTaken = entry[liftToStatusFieldName(lift)][0] !== 0;
+          return (
+            <td key={key}>
+              <WeightInput
+                id={this.props.id}
+                lift={lift}
+                multipleOf={isBeltLift(lift) ? 0.25 : 2.5}
+                attemptOneIndexed={1}
+                placeholder={liftIsContested ? this.getOpenerPlaceholder(lift) : undefined}
+                disabled={!liftIsContested || firstAttemptTaken}
+              />
+            </td>
+          );
+        })}
       </tr>
     );
   }
