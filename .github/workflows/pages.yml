@@ -1,0 +1,67 @@
+# Builds OpenLifter and publishes it to GitHub Pages, at
+# https://<owner>.github.io/<repository>/.
+#
+# The app is fully static: meets live in each browser's local storage,
+# so Pages needs nothing beyond the build folder.
+
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [streetlifting]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer push waits for the running one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18 # As in the upstream .gitlab-ci.yml.
+          cache: yarn
+
+      - run: yarn install --frozen-lockfile
+
+      - run: yarn lint
+
+      - run: yarn test --watchAll=false
+        env:
+          CI: true
+
+      # Like `make apply-latest-basename` upstream: the app is served from
+      # /<repository>/, not the site root. Only changed for this build.
+      - name: Point the build at the Pages address
+        run: |
+          base="/${GITHUB_REPOSITORY#*/}/"
+          owner="$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          sed -i "s;\"homepage\": \"./\";\"homepage\": \"https://${owner}.github.io${base}\";" package.json
+          sed -i "s;\"router_basename\": \"/\";\"router_basename\": \"${base}\";" package.json
+          grep -E '"(homepage|router_basename)"' package.json
+
+      - run: yarn build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
