@@ -40,11 +40,17 @@ import FlightOrderContainer from "./FlightOrderContainer";
 import ResultsContainer from "./ResultsContainer";
 import DebugContainer from "./DebugContainer";
 import AboutContainer from "./AboutContainer";
+import StreamOverlay from "../components/overlay/StreamOverlay";
 
 class RootContainer extends React.Component {
   render() {
     if (typeof window.location.search !== "string") {
       return <HomeContainer />;
+    }
+
+    // The overlay takes options, like "?overlay&bg=transparent".
+    if (window.location.search.startsWith("?overlay")) {
+      return <StreamOverlay />;
     }
 
     switch (window.location.search) {

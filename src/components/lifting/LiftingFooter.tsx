@@ -234,6 +234,13 @@ class LiftingFooter extends React.Component<Props> {
     this.setFocusAttemptInputTimeout();
   };
 
+  // Opens the livestream overlay in its own window, sized for a lower-third.
+  openStreamOverlay = () => {
+    const base = process.env.REACT_APP_ROUTER_BASENAME || "/";
+    const url = `${window.location.origin}${base.endsWith("/") ? base : base + "/"}?overlay`;
+    window.open(url, "openlifter-stream-overlay", "width=1280,height=300");
+  };
+
   // Check whether "document.fullscreenElement" exists, including prefixes.
   hasFullscreenElement = (): boolean => {
     const doc: any = document;
@@ -427,6 +434,9 @@ class LiftingFooter extends React.Component<Props> {
             </Button>
             <Button variant="outline-secondary" onClick={this.handleFullscreen} className={styles.fullscreen}>
               <FormattedMessage id="lifting.button-toggle-fullscreen" defaultMessage="Toggle Fullscreen" />
+            </Button>
+            <Button variant="outline-secondary" onClick={this.openStreamOverlay}>
+              <FormattedMessage id="lifting.button-stream-overlay" defaultMessage="Stream Overlay" />
             </Button>
           </ButtonGroup>
           <button

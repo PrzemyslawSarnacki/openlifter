@@ -395,6 +395,15 @@ strings = strings.concat([
   { id: "results.osl-submit-fork", defaultMessage: "Fork" },
 ]);
 
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "overlay.bodyweight", defaultMessage: "BW" },
+  { id: "overlay.lift-attempt", defaultMessage: "{lift} · Attempt {attempt}" },
+  { id: "overlay.total", defaultMessage: "Total" },
+  { id: "overlay.place", defaultMessage: "Place" },
+  { id: "overlay.next", defaultMessage: "Next" },
+]);
+
 /* eslint-enable */
 
 exports.strings = strings;

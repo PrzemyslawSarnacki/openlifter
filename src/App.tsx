@@ -38,6 +38,10 @@ import configureStore from "./store";
 
 import { getDefaultLanguage } from "./logic/strings";
 
+// The stream overlay window shows the meet that the Lifting page saves, so it
+// must never save its own copy: that could overwrite newer results.
+const isStreamOverlay = (): boolean => window.location.search.startsWith("?overlay");
+
 class App extends React.Component {
   render() {
     const { store, persistor } = configureStore({ language: getDefaultLanguage() });
@@ -51,11 +55,17 @@ class App extends React.Component {
       //
       // Route takes a path and a component, and renders the given component if the current path matches the specified path.
       <Provider store={store}>
-        <PersistGate loading={null} persistor={persistor}>
+        <PersistGate
+          loading={null}
+          persistor={persistor}
+          onBeforeLift={() => {
+            if (isStreamOverlay()) persistor.pause();
+          }}
+        >
           <OpenLifterIntlProvider>
             <BrowserRouter basename={process.env.REACT_APP_ROUTER_BASENAME}>
               <div>
-                <Navigation />
+                {!isStreamOverlay() && <Navigation />}
                 <Routes>
                   <Route path="/" element={<RootContainer />} />
                   <Route path="/meet-setup" element={<MeetSetupContainer />} />

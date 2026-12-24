@@ -1,0 +1,171 @@
+// vim: set ts=2 sts=2 sw=2 et:
+//
+// This file is part of OpenLifter, simple Powerlifting meet software.
+// Copyright (C) 2019 The OpenPowerlifting Project.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+// What the stream overlay shows: the lifter on the platform, their attempt,
+// the weight, and how they stand. Kept apart from the view so it can be tested.
+
+import { getProjectedResults } from "./divisionPlace";
+import { getBest5LiftKg, hasGoodLift, liftToAttemptFieldName, liftToStatusFieldName } from "./entry";
+import { getLiftingOrder } from "./liftingOrder";
+import { attemptKg, getLiftsInEvent, isAttemptDeclared, isBeltLift, isBodyweightAttempt } from "./sport";
+import { getString, localizeEvent, localizeLift } from "./strings";
+import { displayWeight, kg2lbs } from "./units";
+import { getWeightClassStr } from "../reducers/meetReducer";
+
+import { Entry, Lift, LiftStatus } from "../types/dataTypes";
+import { GlobalState, MeetState } from "../types/stateTypes";
+
+export type OverlayAttempt = {
+  text: string; // Like "+20", "BW" or "" when not declared.
+  status: LiftStatus; // 1 good, -1 missed, 0 not yet judged.
+  isCurrent: boolean;
+};
+
+export type OverlayInfo = {
+  name: string;
+  details: string; // Like "M · 75 kg · MPDS · Open".
+  liftLine: string; // Like "Muscle-up · Attempt 2".
+  weight: string; // Like "+22.5 kg", "BW" or "180 kg".
+  attempts: Array<OverlayAttempt>;
+  total: string; // The total of good lifts so far, or "".
+  place: number | null; // Projected place in their category, if placed.
+  next: { name: string; weight: string } | null;
+};
+
+// Reads the session that redux-persist saved: an object of JSON strings, one
+// per slice of state. Returns null if it can't be read.
+export const readPersistedState = (raw: string | null): Partial<GlobalState> | null => {
+  if (raw === null) return null;
+  try {
+    const outer = JSON.parse(raw);
+    if (typeof outer !== "object" || outer === null) return null;
+    const state: { [key: string]: unknown } = {};
+    for (const key of Object.keys(outer)) {
+      if (key === "_persist") continue;
+      state[key] = JSON.parse(outer[key]);
+    }
+    return state as Partial<GlobalState>;
+  } catch (e) {
+    return null;
+  }
+};
+
+const units = (meet: MeetState): string => (meet.inKg ? "kg" : "lb");
+
+const shownWeight = (meet: MeetState, kg: number): number => (meet.inKg ? kg : kg2lbs(kg));
+
+// A declared attempt as the audience reads it: belt lifts show the added
+// weight with a plus, and a bodyweight attempt shows as "BW".
+const attemptText = (state: GlobalState, lift: Lift, storedKg: number, withUnits: boolean): string => {
+  if (!isAttemptDeclared(storedKg)) return "";
+  if (isBodyweightAttempt(storedKg)) return getString("overlay.bodyweight", state.language);
+  const number = displayWeight(shownWeight(state.meet, attemptKg(storedKg)), state.language);
+  const sign = isBeltLift(lift) ? "+" : "";
+  return sign + number + (withUnits ? " " + units(state.meet) : "");
+};
+
+const classesFor = (meet: MeetState, entry: Entry): ReadonlyArray<number> => {
+  switch (entry.sex) {
+    case "M":
+      return meet.weightClassesKgMen;
+    case "F":
+      return meet.weightClassesKgWomen;
+    default:
+      return meet.weightClassesKgMx;
+  }
+};
+
+const getDetails = (state: GlobalState, entry: Entry): string => {
+  const parts: Array<string> = [];
+  const weightClass = getWeightClassStr(classesFor(state.meet, entry), entry.bodyweightKg, state.language);
+  if (weightClass !== "") parts.push(`${weightClass} ${units(state.meet)}`);
+  if (entry.events.length > 0) parts.push(localizeEvent(entry.events[0], state.language));
+  if (entry.divisions.length > 0) parts.push(entry.divisions[0]);
+  if (entry.country !== "") parts.push(entry.country);
+  return parts.join(" · ");
+};
+
+// The total of the lifter's best good lifts so far, in their first event.
+const getRunningTotal = (state: GlobalState, entry: Entry): string => {
+  if (entry.events.length === 0) return "";
+  const lifts = getLiftsInEvent(entry.events[0]).filter((lift) => hasGoodLift(entry, lift));
+  if (lifts.length === 0) return "";
+  const totalKg = lifts.reduce((sum, lift) => sum + Math.max(0, getBest5LiftKg(entry, lift)), 0);
+  return displayWeight(shownWeight(state.meet, totalKg), state.language) + " " + units(state.meet);
+};
+
+// The lifter's projected place in their first event and division.
+const getPlace = (state: GlobalState, entry: Entry): number | null => {
+  if (entry.guest || entry.events.length === 0) return null;
+  const event = entry.events[0];
+  const division = entry.divisions.length > 0 ? entry.divisions[0] : "";
+  for (const { category, orderedEntries } of getProjectedResults(state.registration.entries, state.meet)) {
+    if (category.event !== event || (division !== "" && category.division !== division)) continue;
+    const ranked = orderedEntries.filter((e) => !e.guest);
+    const index = ranked.findIndex((e) => e.id === entry.id);
+    if (index !== -1) return index + 1;
+  }
+  return null;
+};
+
+// Everything the overlay shows, or null when no one is up.
+export const getOverlayInfo = (state: GlobalState): OverlayInfo | null => {
+  const { lifting, language } = state;
+  const entriesInFlight = state.registration.entries.filter(
+    (e) => e.day === lifting.day && e.platform === lifting.platform && e.flight === lifting.flight,
+  );
+  const order = getLiftingOrder(entriesInFlight, lifting);
+  const entry = entriesInFlight.find((e) => e.id === order.currentEntryId);
+  if (entry === undefined) return null;
+
+  const lift = lifting.lift;
+  const weights = entry[liftToAttemptFieldName(lift)];
+  const statuses = entry[liftToStatusFieldName(lift)];
+  const attemptIndex = order.attemptOneIndexed - 1;
+
+  // Three attempts, plus any declared 4th or 5th.
+  const attempts: Array<OverlayAttempt> = [];
+  for (let i = 0; i < weights.length; i++) {
+    if (i >= 3 && !isAttemptDeclared(weights[i])) break;
+    attempts.push({
+      text: attemptText(state, lift, weights[i], false),
+      status: statuses[i],
+      isCurrent: i === attemptIndex,
+    });
+  }
+
+  let next: OverlayInfo["next"] = null;
+  const nextEntry = entriesInFlight.find((e) => e.id === order.nextEntryId);
+  if (nextEntry !== undefined && order.nextAttemptOneIndexed !== null) {
+    const nextKg = nextEntry[liftToAttemptFieldName(lift)][order.nextAttemptOneIndexed - 1];
+    next = { name: nextEntry.name, weight: attemptText(state, lift, nextKg, true) };
+  }
+
+  return {
+    name: entry.name,
+    details: getDetails(state, entry),
+    liftLine: getString("overlay.lift-attempt", language)
+      .replace("{lift}", localizeLift(lift, language))
+      .replace("{attempt}", String(order.attemptOneIndexed)),
+    weight: attemptText(state, lift, weights[attemptIndex], true),
+    attempts,
+    total: getRunningTotal(state, entry),
+    place: getPlace(state, entry),
+    next,
+  };
+};
