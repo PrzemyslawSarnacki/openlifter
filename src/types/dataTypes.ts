@@ -147,6 +147,16 @@ export type LoadedPlate = {
   color: string; // Hexadecimal color code.
 };
 
+// Counts down the time a lifter has to declare their next attempt.
+// It starts when the previous attempt is judged.
+export type DeclarationClock = {
+  readonly entryId: number;
+  readonly lift: Lift;
+  readonly attemptOneIndexed: number; // The attempt to be declared.
+  readonly startedMs: number; // When it started, as from Date.now().
+  readonly timedOut?: boolean; // Time ran out, so the attempt was set for the lifter.
+};
+
 export type LiftingOrder = {
   orderedEntries: Array<Entry>;
   attemptOneIndexed: number;

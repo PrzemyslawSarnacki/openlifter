@@ -29,6 +29,7 @@ import { getString } from "../../logic/strings";
 import { kg2lbs, displayWeightOnePlace } from "../../logic/units";
 
 import BarLoad from "./BarLoad";
+import DeclarationClocks from "./DeclarationClocks";
 
 import styles from "./LeftCard.module.scss";
 
@@ -184,6 +185,7 @@ class LeftCard extends React.Component<Props> {
             </div>
           </div>
         </div>
+        <DeclarationClocks variant="lifting" />
         {nextBarLoad}
       </div>
     );

@@ -404,6 +404,19 @@ strings = strings.concat([
   { id: "overlay.next", defaultMessage: "Next" },
 ]);
 
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "lifting.declarations-title", defaultMessage: "Time to declare the next attempt" },
+  { id: "lifting.declaration-attempt", defaultMessage: "Attempt {attempt}" },
+  { id: "lifting.declaration-time-up", defaultMessage: "Time!" },
+  { id: "meet-setup.declaration-timer-off", defaultMessage: "Off" },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "lifting.declaration-timed-out", defaultMessage: "Time! Set to {weight}" },
+]);
+
 /* eslint-enable */
 
 exports.strings = strings;

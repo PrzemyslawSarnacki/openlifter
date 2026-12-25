@@ -28,6 +28,7 @@ import { connect } from "react-redux";
 import { FormattedMessage } from "react-intl";
 
 import { overwriteStore } from "../../actions/globalActions";
+import DeclarationClocks from "../lifting/DeclarationClocks";
 import { getOverlayInfo, OverlayInfo, readPersistedState } from "../../logic/overlay";
 import { getString } from "../../logic/strings";
 
@@ -110,6 +111,8 @@ class StreamOverlay extends React.Component<Props, InternalState> {
             />
           </div>
         )}
+
+        <DeclarationClocks variant="overlay" />
 
         {info !== null && info.next !== null && (
           <div className={styles.next}>

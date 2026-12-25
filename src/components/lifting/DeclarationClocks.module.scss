@@ -1,0 +1,112 @@
+// Styles for the declaration clocks, on the Lifting page and the overlay.
+// The overlay ones avoid green, which the stream's Chroma Key removes.
+
+.panel {
+  width: 100%;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #ffffff;
+  color: #232323;
+  box-shadow: 0 0 20px 0 hsla(0, 0%, 64%, 0.45);
+
+  .title {
+    padding: 4px 12px;
+    background: #232323;
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: bold;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 12px;
+    font-size: 22px;
+    border-top: 1px solid #e5e5e5;
+  }
+
+  .name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: bold;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .attempt {
+    flex: 0 0 auto;
+    color: #555555;
+    font-size: 18px;
+  }
+
+  .time {
+    flex: 0 0 auto;
+    min-width: 72px;
+    text-align: right;
+    font-size: 28px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 8px;
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    background: rgba(15, 17, 21, 0.85);
+    color: #ffffff;
+    font-size: 18px;
+  }
+
+  .attempt {
+    color: #c9d1d9;
+  }
+
+  .time {
+    min-width: 52px;
+    text-align: right;
+    font-size: 22px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    color: #f2cc60;
+  }
+}
+
+.panel .soon .time {
+  color: #d1242f;
+}
+
+.overlay .soon .time {
+  color: #ff6b6b;
+}
+
+.panel .timedOut .time {
+  color: #d1242f;
+  font-size: 22px;
+}
+
+.overlay .timedOut .time {
+  color: #ff6b6b;
+}
+
+.up .time {
+  animation: blink 1s steps(2, start) infinite;
+}
+
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}

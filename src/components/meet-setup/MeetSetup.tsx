@@ -55,6 +55,10 @@ import { GlobalState, MeetState } from "../../types/stateTypes";
 import { Dispatch } from "redux";
 import { assertString, assertFormula, assertAgeCoefficients, assertSport } from "../../types/utils";
 import { Event, Language, Sport, Validation } from "../../types/dataTypes";
+import { formatClock } from "../../logic/declarationClock";
+
+// The choices for the declaration clock, in seconds; 0 is off.
+const DECLARATION_TIMER_CHOICES = [0, 30, 60, 90, 120, 180];
 
 interface StateProps {
   meet: MeetState;
@@ -72,6 +76,7 @@ interface DispatchProps {
   setCombineSleevesAndWraps: (bool: boolean) => void;
   setCombineSingleAndMulti: (bool: boolean) => void;
   setAllow4thAttempts: (bool: boolean) => void;
+  setDeclarationTimerSeconds: (seconds: number) => void;
   setInKg: (bool: boolean) => void;
   setShowAlternateUnits: (bool: boolean) => void;
   setFormula: (event: React.BaseSyntheticEvent) => void;
@@ -371,6 +376,35 @@ class MeetSetup extends React.Component<Props, InternalState> {
                 </FormGroup>
 
                 <FormGroup>
+                  <Form.Label>
+                    <FormattedMessage
+                      id="meet-setup.declaration-timer"
+                      defaultMessage="Time to declare the 2nd and 3rd attempts"
+                    />
+                  </Form.Label>
+                  <FormControl
+                    as="select"
+                    value={String(this.props.meet.declarationTimerSeconds)}
+                    onChange={(e: React.BaseSyntheticEvent) =>
+                      this.props.setDeclarationTimerSeconds(Number(e.currentTarget.value))
+                    }
+                    className="custom-select"
+                  >
+                    {DECLARATION_TIMER_CHOICES.map((seconds) => (
+                      <option key={seconds} value={String(seconds)}>
+                        {seconds === 0 ? getString("meet-setup.declaration-timer-off", language) : formatClock(seconds)}
+                      </option>
+                    ))}
+                  </FormControl>
+                  <Form.Text className="text-muted">
+                    <FormattedMessage
+                      id="meet-setup.declaration-timer-help"
+                      defaultMessage="The clock starts when an attempt is judged and stops once the lifter's next weight is entered. If time runs out, the attempt is set for them: 2.5 kg more after a good lift, or the same weight after a miss. It shows on the Lifting page and in the stream overlay."
+                    />
+                  </Form.Text>
+                </FormGroup>
+
+                <FormGroup>
                   <YesNoButton
                     label={stringTotalRounding}
                     value={this.props.meet.roundTotalsDown}
@@ -441,6 +475,7 @@ const mapDispatchToProps = (dispatch: Dispatch): DispatchProps => ({
   setCombineSleevesAndWraps: (bool) => dispatch(updateMeet({ combineSleevesAndWraps: bool })),
   setCombineSingleAndMulti: (bool) => dispatch(updateMeet({ combineSingleAndMulti: bool })),
   setAllow4thAttempts: (bool) => dispatch(updateMeet({ allow4thAttempts: bool })),
+  setDeclarationTimerSeconds: (seconds) => dispatch(updateMeet({ declarationTimerSeconds: seconds })),
   setInKg: (bool) => dispatch(setInKg(bool)),
   setShowAlternateUnits: (bool) => dispatch(updateMeet({ showAlternateUnits: bool })),
   setFormula: (event) =>

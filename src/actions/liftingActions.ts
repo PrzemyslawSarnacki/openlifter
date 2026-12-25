@@ -33,6 +33,7 @@ export const enterAttempt = (
   lift: Lift,
   attemptOneIndexed: number,
   weightKg: number,
+  timedOut?: boolean,
 ): EnterAttemptAction => {
   return {
     type: "ENTER_ATTEMPT",
@@ -40,6 +41,7 @@ export const enterAttempt = (
     lift: lift,
     attemptOneIndexed: attemptOneIndexed,
     weightKg: weightKg,
+    ...(timedOut ? { timedOut: true } : {}),
   };
 };
 
@@ -56,6 +58,7 @@ export const markLift = (entryId: number, lift: Lift, attemptOneIndexed: number,
     lift: lift,
     attemptOneIndexed: attemptOneIndexed,
     success: success,
+    atMs: Date.now(),
   };
 };
 

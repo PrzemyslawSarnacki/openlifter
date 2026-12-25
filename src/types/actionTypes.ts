@@ -184,6 +184,7 @@ export interface EnterAttemptAction {
   readonly lift: Lift;
   readonly attemptOneIndexed: number;
   readonly weightKg: number;
+  readonly timedOut?: boolean; // Set for the lifter by the declaration clock.
 }
 
 export interface MarkLiftAction {
@@ -192,6 +193,7 @@ export interface MarkLiftAction {
   readonly lift: Lift;
   readonly attemptOneIndexed: number;
   readonly success: boolean;
+  readonly atMs?: number; // When it was judged, for the declaration clock.
 }
 
 export interface SetLiftingGroupAction {

@@ -21,7 +21,18 @@
 // Because the Redux store is immutable, all types are internally prefixed
 // with the "readonly " covariant type, which makes them immutable.
 
-import { Entry, Event, Flight, Formula, Language, Lift, Plate, AgeCoefficients, Sport } from "./dataTypes";
+import {
+  DeclarationClock,
+  Entry,
+  Event,
+  Flight,
+  Formula,
+  Language,
+  Lift,
+  Plate,
+  AgeCoefficients,
+  Sport,
+} from "./dataTypes";
 
 export type VersionsState = {
   readonly stateVersion: string;
@@ -53,6 +64,7 @@ export type MeetState = {
   readonly combineSleevesAndWraps: boolean;
   readonly combineSingleAndMulti: boolean;
   readonly allow4thAttempts: boolean;
+  readonly declarationTimerSeconds: number; // Time to declare the 2nd and 3rd attempts; 0 is off.
   readonly roundTotalsDown: boolean;
 
   // Weights and Loading Setup.
@@ -86,6 +98,7 @@ export type LiftingState = {
   readonly overrideAttempt: number | null;
   readonly overrideEntryId: number | null;
   readonly columnDivisionWidthPx: number;
+  readonly declarationClocks: ReadonlyArray<DeclarationClock>;
 };
 
 export type GlobalState = {

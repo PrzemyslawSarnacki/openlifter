@@ -26,6 +26,7 @@
 // Please do not attempt to store meet state in the Redux store!
 
 import {
+  EnterAttemptAction,
   MarkLiftAction,
   SetLiftingGroupAction,
   OverrideAttemptAction,
@@ -36,6 +37,7 @@ import {
   SetMeetEventsAction,
 } from "../types/actionTypes";
 import { getLiftsForSport, getLiftsOfEvents } from "../logic/sport";
+import { markDeclarationTimedOut, startDeclarationClock } from "../logic/declarationClock";
 import { LiftingState } from "../types/stateTypes";
 import { checkExhausted } from "../types/utils";
 
@@ -55,9 +57,13 @@ const initialState: LiftingState = {
 
   // Presentational configuration.
   columnDivisionWidthPx: 90,
+
+  // When each lifter's time to declare their next attempt started.
+  declarationClocks: [],
 };
 
 type Action =
+  | EnterAttemptAction
   | MarkLiftAction
   | SetLiftingGroupAction
   | OverrideAttemptAction
@@ -71,8 +77,18 @@ export default function liftingReducer(state: LiftingState = initialState, actio
   switch (action.type) {
     case "MARK_LIFT": {
       // Unset any overrides, returning to normal lifting flow.
-      return { ...state, overrideAttempt: null, overrideEntryId: null };
+      return {
+        ...state,
+        overrideAttempt: null,
+        overrideEntryId: null,
+        declarationClocks: startDeclarationClock(state.declarationClocks ?? [], action),
+      };
     }
+
+    case "ENTER_ATTEMPT":
+      // The declaration clock ran out and set the attempt: remember that, to show it.
+      if (!action.timedOut) return state;
+      return { ...state, declarationClocks: markDeclarationTimedOut(state.declarationClocks ?? [], action) };
 
     case "SET_LIFTING_GROUP":
       return {
@@ -139,6 +155,7 @@ export default function liftingReducer(state: LiftingState = initialState, actio
 
         overrideAttempt: state.overrideAttempt,
         overrideEntryId: state.overrideEntryId,
+        declarationClocks: state.declarationClocks,
       };
     }
 
