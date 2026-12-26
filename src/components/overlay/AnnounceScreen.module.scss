@@ -1,0 +1,98 @@
+// The warm-up room screen: dark, high contrast, readable from far away.
+
+.page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2vh;
+  padding: 3vh 4vw;
+  background: #0f1115;
+  color: #ffffff;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  overflow: hidden;
+}
+
+.meetName {
+  font-size: 3vh;
+  color: #8b949e;
+}
+
+.empty {
+  margin: auto;
+  font-size: 5vh;
+  color: #8b949e;
+}
+
+.current,
+.upcoming {
+  border-radius: 1.5vh;
+  padding: 2vh 3vw;
+  background: #1c2128;
+}
+
+.current {
+  border-left: 1.2vh solid #f2cc60;
+}
+
+.label {
+  font-size: 2.6vh;
+  font-weight: bold;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f2cc60;
+}
+
+.upcoming .label {
+  color: #8b949e;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 3vw;
+}
+
+.who {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.name {
+  font-weight: bold;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.current .name {
+  font-size: 9vh;
+}
+
+.upcoming .name {
+  font-size: 5.5vh;
+}
+
+.details {
+  font-size: 3vh;
+  color: #c9d1d9;
+}
+
+.weight {
+  flex: 0 0 auto;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+
+.current .weight {
+  font-size: 11vh;
+  color: #f2cc60;
+}
+
+.upcoming .weight {
+  font-size: 6vh;
+}
+
+.clocks {
+  margin-top: auto;
+}

@@ -417,6 +417,130 @@ strings = strings.concat([
   { id: "lifting.declaration-timed-out", defaultMessage: "Time! Set to {weight}" },
 ]);
 
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "lifting.attempt-not-a-weight", defaultMessage: "This isn't a weight." },
+  { id: "lifting.attempt-lower", defaultMessage: "An attempt can't be lighter than an earlier one." },
+  { id: "lifting.attempt-already-made", defaultMessage: "This weight was already lifted. The next attempt must be heavier." },
+  { id: "lifting.attempt-repeat", defaultMessage: "Same weight as an earlier attempt that isn't judged yet." },
+  { id: "lifting.attempt-below-min-increase", defaultMessage: "Less than this meet's minimum increase after a good lift." },
+  { id: "lifting.attempt-odd-increment", defaultMessage: "This weight can't be loaded with the usual plates." },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "lifting.undo-tooltip", defaultMessage: "Undo the decision on {lifter}: {lift}, attempt {attempt}" },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "meet-setup.preset-applied", defaultMessage: "Applied \"{name}\"." },
+  { id: "meet-setup.preset-saved", defaultMessage: "Saved \"{name}\" in this browser." },
+  { id: "meet-setup.preset-import-failed", defaultMessage: "That file doesn't contain any rules presets." },
+  { id: "meet-setup.preset-imported", defaultMessage: "Imported {count} preset(s)." },
+  { id: "meet-setup.presets-built-in", defaultMessage: "Built in" },
+  { id: "meet-setup.presets-saved", defaultMessage: "Saved in this browser" },
+  { id: "meet-setup.preset-name-placeholder", defaultMessage: "Name for these rules, e.g. Polish League 2027" },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "meet-setup.min-attempt-increase-none", defaultMessage: "None" },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "lifting.belt-plates", defaultMessage: "Belt: {plates}" },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "meet-setup.records-count", defaultMessage: "{count} record(s) loaded." },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "records.record-attempt", defaultMessage: "Record attempt" },
+  { id: "records.total", defaultMessage: "Total" },
+  { id: "records.record-of", defaultMessage: "{what} record: {weight}{holder}" },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "announce.title", defaultMessage: "Warm-up Screen" },
+  { id: "announce.now-lifting", defaultMessage: "Now lifting" },
+  { id: "announce.on-deck", defaultMessage: "On deck" },
+  { id: "announce.in-the-hole", defaultMessage: "In the hole" },
+  { id: "announce.nobody", defaultMessage: "Waiting for the next lifter" },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "print.certificate-place", defaultMessage: "{place} place" },
+  { id: "print.no-results", defaultMessage: "No finished results yet." },
+  { id: "print.certificate-count", defaultMessage: "{count} certificate(s), one per page. Print on A4 landscape." },
+  { id: "print.certificate-heading", defaultMessage: "Certificate" },
+  { id: "print.certificate-signature", defaultMessage: "Meet director" },
+  { id: "print.points", defaultMessage: "points" },
+  { id: "print.share-count", defaultMessage: "{count} card(s). Click a card to download it, or download them all." },
+  { id: "print.share-place", defaultMessage: "{place} · {category}" },
+  { id: "print.share-guest", defaultMessage: "Guest · {category}" },
+  { id: "print.share-download-all", defaultMessage: "Download all (.zip)" },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "backup.storage-nearly-full", defaultMessage: "This browser's storage for OpenLifter is nearly full, and new results may not be kept. Save a copy to a file now." },
+  { id: "backup.save-copy", defaultMessage: "Save a copy" },
+  { id: "backup.failed", defaultMessage: "The automatic backup couldn't write its file. Choose the backup file again on the Home page." },
+  { id: "backup.status-on", defaultMessage: "Backing up to {file} every 2 minutes." },
+  { id: "backup.status-last", defaultMessage: "Last written at {time}." },
+  { id: "backup.unsupported", defaultMessage: "This browser can't save backups by itself. OpenLifter will remind you to save a copy every 30 minutes." },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "live.bad-link", defaultMessage: "This link is incomplete. Ask the scoring table for a new one." },
+  { id: "live.connecting", defaultMessage: "Connecting to the meet…" },
+  { id: "referee.left", defaultMessage: "Left referee" },
+  { id: "referee.center", defaultMessage: "Center referee" },
+  { id: "referee.right", defaultMessage: "Right referee" },
+  { id: "referee.good", defaultMessage: "Good lift" },
+  { id: "referee.no-lift", defaultMessage: "No lift" },
+  { id: "referee.sent", defaultMessage: "Sent. You can change it until the lights show." },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "live.title", defaultMessage: "Live & Referees" },
+  { id: "live.bad-database", defaultMessage: "That isn't a Firebase Realtime Database address. It ends in firebaseio.com or firebasedatabase.app." },
+  { id: "live.copy", defaultMessage: "Copy" },
+  { id: "live.viewer-links", defaultMessage: "Links for viewers" },
+  { id: "live.view-overlay", defaultMessage: "Stream overlay" },
+  { id: "live.view-results", defaultMessage: "Results" },
+  { id: "live.referee-links", defaultMessage: "Links for referees" },
+  { id: "live.referee-links-private", defaultMessage: "Give each referee only their own link: anyone with it can send decisions." },
+  { id: "live.referee-input", defaultMessage: "Referee lights" },
+  { id: "live.referee-off", defaultMessage: "Off: the scoring table presses Good Lift or No Lift" },
+  { id: "live.referee-keyboard", defaultMessage: "Keypads on this computer" },
+  { id: "live.referee-phones", defaultMessage: "Referees' phones (needs the live relay)" },
+  { id: "live.referee-keyboard-help", defaultMessage: "Left referee: 1 good, 2 no lift. Center: 4 and 5. Right: 7 and 8. When all three have decided, the lights show for 3 seconds and the majority decision is recorded." },
+  { id: "live.referee-help", defaultMessage: "When all three referees have decided, the lights show for 3 seconds and the majority decision is recorded. Undo works as usual." },
+  { id: "live.relay", defaultMessage: "Live relay (optional)" },
+  { id: "live.relay-intro", defaultMessage: "Lets spectators follow the meet, OBS run on another computer, and referees use their phones. It needs your own free Firebase Realtime Database. Without it, everything else works offline." },
+  { id: "live.api-key-placeholder", defaultMessage: "Web API key (optional, for anonymous sign-in)" },
+  { id: "live.connected", defaultMessage: "Live: the meet is being shared." },
+  { id: "live.go-live", defaultMessage: "Go Live" },
+  { id: "live.stop", defaultMessage: "Stop Sharing" },
+  { id: "live.forget", defaultMessage: "Forget These Settings" },
+  { id: "live.how-to", defaultMessage: "How do I set this up?" },
+  { id: "live.help-1", defaultMessage: "Create a free project at console.firebase.google.com, then add a Realtime Database to it." },
+  { id: "live.help-2", defaultMessage: "Copy the database address shown at the top of its Data tab into the first field." },
+  { id: "live.help-3", defaultMessage: "Recommended: under Authentication, enable Anonymous sign-in, and copy the Web API key from Project settings into the second field." },
+  { id: "live.help-4", defaultMessage: "Paste these rules into the database's Rules tab and publish them. They let anyone with the meet's link watch, but only this computer change the meet." },
+  { id: "live.help-free", defaultMessage: "Firebase's free plan allows 100 viewers at once, which suits most meets." },
+]);
+
 /* eslint-enable */
 
 exports.strings = strings;

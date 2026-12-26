@@ -24,7 +24,7 @@
 
 export type ZipFile = {
   path: string; // Like "federation/2026/meet-2026/entries.csv", with "/" separators.
-  content: string;
+  content: string | Uint8Array; // Text is stored as UTF-8; bytes as they are.
 };
 
 // UTF-8 bytes of a string. Written out because not every environment the
@@ -68,7 +68,7 @@ export const makeZip = (files: ReadonlyArray<ZipFile>, modified: Date = new Date
 
   for (const file of files) {
     const name = utf8(file.path);
-    const data = utf8(file.content);
+    const data = typeof file.content === "string" ? utf8(file.content) : file.content;
     const crc = crc32(data);
 
     const local = new DataView(new ArrayBuffer(30));

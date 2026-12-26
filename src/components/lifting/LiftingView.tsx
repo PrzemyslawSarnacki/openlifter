@@ -29,6 +29,7 @@ import { FormattedMessage } from "react-intl";
 import Card from "react-bootstrap/Card";
 
 import LeftCard from "./LeftCard";
+import RefereeController from "./RefereeController";
 import LiftingFooter from "./LiftingFooter";
 import LiftingHeader from "./LiftingHeader";
 import LiftingTable from "./LiftingTable";
@@ -122,6 +123,7 @@ class LiftingView extends React.Component<Props, InternalState> {
 
           <div className={styles.middleParentContainer}>
             <div className={styles.leftCardContainer}>
+              <RefereeController currentEntryId={now.currentEntryId} attemptOneIndexed={now.attemptOneIndexed} />
               <LeftCard
                 attemptOneIndexed={now.attemptOneIndexed}
                 orderedEntries={now.orderedEntries}

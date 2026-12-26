@@ -21,6 +21,7 @@ import ReactDOM from "react-dom";
 
 import * as serviceWorker from "./serviceWorker";
 import App from "./App";
+import { UPDATE_EVENT } from "./components/UpdateBanner";
 
 import "./bootstrap-custom/bootstrap.scss";
 import "react-datepicker/dist/react-datepicker.css";
@@ -30,7 +31,9 @@ if (rootElement !== null) {
   ReactDOM.render(<App />, rootElement);
 }
 
-// If you want your app to work offline and load faster, you can change
-// unregister() to register() below. Note this comes with some pitfalls.
-// Learn more about service workers: http://bit.ly/CRA-PWA
-serviceWorker.unregister();
+// Keep the app working offline, so a meet survives the venue's Wi-Fi
+// dropping. New versions wait until the user chooses to reload.
+serviceWorker.register({
+  onUpdate: (registration: ServiceWorkerRegistration) =>
+    window.dispatchEvent(new CustomEvent(UPDATE_EVENT, { detail: registration })),
+});

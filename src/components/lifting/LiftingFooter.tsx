@@ -32,14 +32,16 @@ import { globalFocusAttemptInputId } from "./LiftingTable";
 import { getString, localizeFlight, localizeLift } from "../../logic/strings";
 import { displayNumber } from "../../logic/units";
 
-import { markLift, overrideAttempt, overrideEntryId, setLiftingGroup } from "../../actions/liftingActions";
+import { markLift, overrideAttempt, overrideEntryId, setLiftingGroup, undoLift } from "../../actions/liftingActions";
 
-import { Entry, Flight, Language, Lift, Sport } from "../../types/dataTypes";
+import { Entry, Flight, Judgment, Language, Lift, Sport } from "../../types/dataTypes";
 import { getLiftsForSport, getMeetLifts } from "../../logic/sport";
 import { GlobalState, LiftingState } from "../../types/stateTypes";
 
 import styles from "./LiftingFooter.module.scss";
 import { Dispatch } from "redux";
+import { openDisplayWindow } from "../../logic/displayWindows";
+import LiveSetupModal from "../relay/LiveSetupModal";
 import { assertFlight, assertString, assertLift } from "../../types/utils";
 
 interface OwnProps {
@@ -58,6 +60,9 @@ interface StateProps {
   sport: Sport;
   // The lifts the meet contests, in lifting order.
   meetLifts: ReadonlyArray<Lift>;
+  // The latest decision that can be undone, and whose it was.
+  lastJudgment: Judgment | null;
+  lastJudgedName: string;
   language: Language;
 }
 
@@ -66,11 +71,14 @@ interface DispatchProps {
   overrideAttempt: (attempt: number) => void;
   overrideEntryId: (entryId: number) => void;
   markLift: (entryId: number, lift: Lift, attempt: number, success: boolean) => void;
+  undoLift: (judgment: Judgment) => void;
 }
 
 type Props = OwnProps & StateProps & DispatchProps;
 
-class LiftingFooter extends React.Component<Props> {
+class LiftingFooter extends React.Component<Props, { showLiveSetup: boolean }> {
+  state = { showLiveSetup: false };
+
   getLiftOptionLabel = (lift: Lift): string => {
     const language = this.props.language;
     switch (lift) {
@@ -234,12 +242,15 @@ class LiftingFooter extends React.Component<Props> {
     this.setFocusAttemptInputTimeout();
   };
 
-  // Opens the livestream overlay in its own window, sized for a lower-third.
-  openStreamOverlay = () => {
-    const base = process.env.REACT_APP_ROUTER_BASENAME || "/";
-    const url = `${window.location.origin}${base.endsWith("/") ? base : base + "/"}?overlay`;
-    window.open(url, "openlifter-stream-overlay", "width=1280,height=300");
+  handleUndo = () => {
+    if (this.props.lastJudgment !== null) this.props.undoLift(this.props.lastJudgment);
   };
+
+  // Opens the livestream overlay in its own window, sized for a lower-third.
+  openStreamOverlay = () => openDisplayWindow("overlay", "width=1280,height=300");
+
+  // Opens the warm-up room screen, to put on a second monitor or TV.
+  openAnnounceScreen = () => openDisplayWindow("announce", "width=1280,height=720");
 
   // Check whether "document.fullscreenElement" exists, including prefixes.
   hasFullscreenElement = (): boolean => {
@@ -375,6 +386,7 @@ class LiftingFooter extends React.Component<Props> {
 
     return (
       <div className={styles.footer}>
+        <LiveSetupModal show={this.state.showLiveSetup} close={() => this.setState({ showLiveSetup: false })} />
         <div className={styles.leftControls}>
           <Form.Control
             as="select"
@@ -429,6 +441,21 @@ class LiftingFooter extends React.Component<Props> {
 
         <div className={styles.rightControls}>
           <ButtonGroup>
+            <Button
+              variant="outline-danger"
+              onClick={this.handleUndo}
+              disabled={this.props.lastJudgment === null}
+              title={
+                this.props.lastJudgment === null
+                  ? undefined
+                  : getString("lifting.undo-tooltip", this.props.language)
+                      .replace("{lifter}", this.props.lastJudgedName)
+                      .replace("{lift}", localizeLift(this.props.lastJudgment.lift, this.props.language))
+                      .replace("{attempt}", String(this.props.lastJudgment.attemptOneIndexed))
+              }
+            >
+              <FormattedMessage id="lifting.button-undo" defaultMessage="Undo" />
+            </Button>
             <Button variant="outline-primary" onClick={this.props.toggleReplaceTableWithWeighins}>
               <FormattedMessage id="lifting.button-toggle-weigh-ins" defaultMessage="Toggle Weigh-ins" />
             </Button>
@@ -437,6 +464,12 @@ class LiftingFooter extends React.Component<Props> {
             </Button>
             <Button variant="outline-secondary" onClick={this.openStreamOverlay}>
               <FormattedMessage id="lifting.button-stream-overlay" defaultMessage="Stream Overlay" />
+            </Button>
+            <Button variant="outline-secondary" onClick={this.openAnnounceScreen}>
+              <FormattedMessage id="lifting.button-announce-screen" defaultMessage="Warm-up Screen" />
+            </Button>
+            <Button variant="outline-secondary" onClick={() => this.setState({ showLiveSetup: true })}>
+              <FormattedMessage id="lifting.button-live" defaultMessage="Live & Referees" />
             </Button>
           </ButtonGroup>
           <button
@@ -462,12 +495,19 @@ class LiftingFooter extends React.Component<Props> {
 }
 
 const mapStateToProps = (state: GlobalState) => {
+  const history = state.lifting.judgmentHistory ?? [];
+  const lastJudgment = history.length > 0 ? history[history.length - 1] : null;
+  const lastEntry =
+    lastJudgment === null ? undefined : state.registration.entries.find((e) => e.id === lastJudgment.entryId);
+  const lastJudgedName = lastEntry !== undefined ? lastEntry.name : "";
   return {
     lengthDays: state.meet.lengthDays,
     platformsOnDays: state.meet.platformsOnDays,
     allow4thAttempts: state.meet.allow4thAttempts,
     sport: state.meet.sport,
     meetLifts: getMeetLifts(state.meet, state.registration.entries),
+    lastJudgment: lastJudgment,
+    lastJudgedName: lastJudgedName,
     lifting: state.lifting,
     language: state.language,
   };
@@ -481,6 +521,7 @@ const mapDispatchToProps = (dispatch: Dispatch) => {
     overrideEntryId: (entryId: number) => dispatch(overrideEntryId(entryId)),
     markLift: (entryId: number, lift: Lift, attempt: number, success: boolean) =>
       dispatch(markLift(entryId, lift, attempt, success)),
+    undoLift: (j: Judgment) => dispatch(undoLift(j.entryId, j.lift, j.attemptOneIndexed)),
   };
 };
 

@@ -22,10 +22,14 @@ import React from "react";
 
 import { getBest5LiftKg, liftToStatusFieldName } from "../../logic/entry";
 import { getLiftsForSport, getLiftsInEvent } from "../../logic/sport";
-import { getString, localizeLift } from "../../logic/strings";
+import { getString, localizeEquipment, localizeEvent, localizeLift, localizeWeightClassStr } from "../../logic/strings";
+import { wtclsStrKg2Lbs } from "../../reducers/meetReducer";
+import { Category } from "../../logic/divisionPlace";
+import { MeetState } from "../../types/stateTypes";
+import { checkExhausted } from "../../types/utils";
 import { kg2lbs, displayWeight } from "../../logic/units";
 
-import { Entry, Event, Language, Lift, Sport } from "../../types/dataTypes";
+import { Entry, Event, Language, Lift, Sex, Sport } from "../../types/dataTypes";
 
 const liftHeader = (lift: Lift, language: Language): string => {
   switch (lift) {
@@ -73,4 +77,54 @@ export const renderLiftCells = (
 export const fillTitleTemplate = (sport: Sport, title: string): string => {
   if (sport === "powerlifting") return title;
   return title.replace(/\s+/g, " ").trim();
+};
+
+const sexLabel = (sex: Sex, language: Language): string => {
+  switch (sex) {
+    case "M":
+      return getString("results.mens", language);
+    case "F":
+      return getString("results.womens", language);
+    case "Mx":
+      return getString("results.mxs", language);
+    default:
+      checkExhausted(sex);
+      return "";
+  }
+};
+
+// A category's title, like "Men's 75kg Open MPDS", as the results show it.
+export const getCategoryTitle = (meet: MeetState, category: Category, language: Language): string => {
+  // Streetlifting has no equipment categories.
+  let eqpstr: string = meet.sport === "powerlifting" ? localizeEquipment(category.equipment, language) : "";
+  if (meet.combineSleevesAndWraps && (category.equipment === "Sleeves" || category.equipment === "Wraps")) {
+    eqpstr = getString("results.combined-sleeves-wraps", language);
+  } else if (
+    meet.combineSingleAndMulti &&
+    (category.equipment === "Single-ply" || category.equipment === "Multi-ply")
+  ) {
+    eqpstr = getString("results.combined-single-multi", language);
+  }
+
+  const units = meet.inKg
+    ? getString("results.spoken-unit-kilo", language)
+    : getString("results.spoken-unit-pound", language);
+
+  // Convert the category.weightClassStr to pounds.
+  let wtcls = localizeWeightClassStr(category.weightClassStr, language);
+  if (category.weightClassStr !== "" && !meet.inKg) {
+    wtcls = wtclsStrKg2Lbs(category.weightClassStr);
+  }
+
+  const template = getString("results.division-template", language);
+  return fillTitleTemplate(
+    meet.sport,
+    template
+      .replace("{sex}", sexLabel(category.sex, language))
+      .replace("{weightClass}", wtcls)
+      .replace("{spokenUnits}", category.weightClassStr !== "" ? units : "")
+      .replace("{equipment}", eqpstr)
+      .replace("{division}", category.division)
+      .replace("{event}", localizeEvent(category.event, language)),
+  );
 };

@@ -41,6 +41,13 @@ import ResultsContainer from "./ResultsContainer";
 import DebugContainer from "./DebugContainer";
 import AboutContainer from "./AboutContainer";
 import StreamOverlay from "../components/overlay/StreamOverlay";
+import AnnounceScreen from "../components/overlay/AnnounceScreen";
+import PrintResults from "../components/print/PrintResults";
+import Certificates from "../components/print/Certificates";
+import ShareCards from "../components/print/ShareCards";
+import LiveViewer from "../components/relay/LiveViewer";
+import RefereePad from "../components/relay/RefereePad";
+import { getDisplayWindow } from "../logic/displayWindows";
 
 class RootContainer extends React.Component {
   render() {
@@ -48,9 +55,24 @@ class RootContainer extends React.Component {
       return <HomeContainer />;
     }
 
-    // The overlay takes options, like "?overlay&bg=transparent".
-    if (window.location.search.startsWith("?overlay")) {
-      return <StreamOverlay />;
+    // Display windows take options, like "?overlay&bg=transparent".
+    switch (getDisplayWindow()) {
+      case "overlay":
+        return <StreamOverlay />;
+      case "announce":
+        return <AnnounceScreen />;
+      case "print-results":
+        return <PrintResults />;
+      case "certificates":
+        return <Certificates />;
+      case "share-cards":
+        return <ShareCards />;
+      case "live":
+        return <LiveViewer />;
+      case "referee":
+        return <RefereePad />;
+      default:
+        break;
     }
 
     switch (window.location.search) {

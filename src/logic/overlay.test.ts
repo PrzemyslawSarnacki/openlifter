@@ -19,7 +19,7 @@
 import rootReducer from "../reducers/rootReducer";
 import { setSport, updateMeet } from "../actions/meetSetupActions";
 import { newDefaultEntry } from "./entry";
-import { getOverlayInfo, readPersistedState } from "./overlay";
+import { getOverlayInfo, getUpcomingLifters, readPersistedState } from "./overlay";
 import { BODYWEIGHT_ATTEMPT_KG } from "./sport";
 
 import { Entry, LiftStatus } from "../types/dataTypes";
@@ -90,6 +90,25 @@ describe("stream overlay", () => {
 
   it("shows nothing when no one is up", () => {
     expect(getOverlayInfo(makeState([]))).toBeNull();
+  });
+});
+
+describe("warm-up screen", () => {
+  it("lists who is lifting, on deck and in the hole, lightest first", () => {
+    const anna = streetLifter(0, "Anna", { muscleupKg: pad([5, 20]), muscleupStatus: padStatus([1]) });
+    const bartek = streetLifter(1, "Bartek", { muscleupKg: pad([10, 25]), muscleupStatus: padStatus([1]) });
+    const carl = streetLifter(2, "Carl", { muscleupKg: pad([15, 30]), muscleupStatus: padStatus([-1]) });
+    const dawid = streetLifter(3, "Dawid", { muscleupKg: pad([15, 35]), muscleupStatus: padStatus([1]) });
+    const lifters = getUpcomingLifters(makeState([dawid, carl, bartek, anna]));
+    expect(lifters.map((l) => [l.name, l.weight, l.liftLine])).toEqual([
+      ["Anna", "+20 kg", "Muscle-up · Attempt 2"],
+      ["Bartek", "+25 kg", "Muscle-up · Attempt 2"],
+      ["Carl", "+30 kg", "Muscle-up · Attempt 2"],
+    ]);
+  });
+
+  it("is empty when no one is up", () => {
+    expect(getUpcomingLifters(makeState([]))).toEqual([]);
   });
 });
 

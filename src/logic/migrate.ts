@@ -34,6 +34,9 @@ const meetDefaults: Partial<MeetState> = {
   sport: "powerlifting",
   meetEvents: [],
   declarationTimerSeconds: 0,
+  declarationIncreaseKg: 2.5,
+  minAttemptIncreaseKg: 0,
+  records: [],
   muscleupBeltWeightKg: 0,
   pullupBeltWeightKg: 0,
   dipsBeltWeightKg: 0,
@@ -81,8 +84,13 @@ export const migrateState = <T extends Partial<GlobalState>>(state: T): T => {
   if (state.meet) {
     migrated.meet = migrateMeet(state.meet);
   }
-  if (state.lifting && !Array.isArray(state.lifting.declarationClocks)) {
-    migrated.lifting = { ...state.lifting, declarationClocks: [] };
+  if (state.lifting) {
+    const lifting: any = { ...state.lifting };
+    if (!Array.isArray(lifting.declarationClocks)) lifting.declarationClocks = [];
+    if (!Array.isArray(lifting.judgmentHistory)) lifting.judgmentHistory = [];
+    if (lifting.refereeInput === undefined) lifting.refereeInput = "off";
+    if (lifting.refereeLights === undefined) lifting.refereeLights = null;
+    migrated.lifting = lifting;
   }
   if (state.registration && Array.isArray(state.registration.entries)) {
     migrated.registration = {

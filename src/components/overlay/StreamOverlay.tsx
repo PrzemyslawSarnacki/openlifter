@@ -27,19 +27,16 @@ import React from "react";
 import { connect } from "react-redux";
 import { FormattedMessage } from "react-intl";
 
-import { overwriteStore } from "../../actions/globalActions";
 import DeclarationClocks from "../lifting/DeclarationClocks";
-import { getOverlayInfo, OverlayInfo, readPersistedState } from "../../logic/overlay";
+import { getOverlayInfo, OverlayInfo } from "../../logic/overlay";
+import FollowSavedMeet from "./FollowSavedMeet";
 import { getString } from "../../logic/strings";
 
-import { Language } from "../../types/dataTypes";
+import { Language, RefereeLights } from "../../types/dataTypes";
+import RefereeLightsView from "../lifting/RefereeLightsView";
 import { GlobalState } from "../../types/stateTypes";
-import { Dispatch } from "redux";
 
 import styles from "./StreamOverlay.module.scss";
-
-// The redux-persist key that holds the saved meet.
-const PERSIST_KEY = "persist:root";
 
 // Background colours a viewer can choose with "?overlay&bg=...".
 // Green suits a Chroma Key filter; transparent suits a browser source.
@@ -55,14 +52,16 @@ const HINT_SECONDS = 8;
 
 interface StateProps {
   info: OverlayInfo | null;
+  lights: RefereeLights | null;
   language: Language;
 }
 
-interface DispatchProps {
-  overwriteStore: (state: GlobalState) => void;
+interface OwnProps {
+  // Live viewers get the meet from the relay instead of this browser.
+  followSavedMeet?: boolean;
 }
 
-type Props = StateProps & DispatchProps;
+type Props = OwnProps & StateProps;
 
 interface InternalState {
   showHint: boolean;
@@ -82,27 +81,19 @@ class StreamOverlay extends React.Component<Props, InternalState> {
     document.body.style.background = background;
     document.title = "OpenLifter Stream Overlay";
 
-    window.addEventListener("storage", this.handleStorage);
     this.hintTimer = window.setTimeout(() => this.setState({ showHint: false }), HINT_SECONDS * 1000);
   }
 
   componentWillUnmount() {
-    window.removeEventListener("storage", this.handleStorage);
     window.clearTimeout(this.hintTimer);
   }
-
-  // Another window saved the meet: show what it saved.
-  handleStorage = (event: StorageEvent) => {
-    if (event.key !== PERSIST_KEY) return;
-    const state = readPersistedState(event.newValue);
-    if (state !== null) this.props.overwriteStore(state as GlobalState);
-  };
 
   render() {
     const { info, language } = this.props;
 
     return (
       <div className={styles.page}>
+        {this.props.followSavedMeet !== false && <FollowSavedMeet />}
         {this.state.showHint && (
           <div className={styles.hint}>
             <FormattedMessage
@@ -131,6 +122,7 @@ class StreamOverlay extends React.Component<Props, InternalState> {
 
             <div className={styles.lift}>
               <div className={styles.liftLine}>{info.liftLine}</div>
+              <RefereeLightsView lights={this.props.lights} attemptKey={info.attemptKey} size="small" />
               <div className={styles.attempts}>
                 {info.attempts.map((attempt, i) => {
                   const classes = [styles.attempt];
@@ -163,7 +155,12 @@ class StreamOverlay extends React.Component<Props, InternalState> {
               </div>
             )}
 
-            <div className={styles.weight}>{info.weight !== "" ? info.weight : "–"}</div>
+            <div className={styles.weight}>
+              {info.record !== "" && (
+                <div className={styles.recordBadge}>{getString("records.record-attempt", language)}</div>
+              )}
+              {info.weight !== "" ? info.weight : "–"}
+            </div>
           </div>
         )}
       </div>
@@ -173,11 +170,8 @@ class StreamOverlay extends React.Component<Props, InternalState> {
 
 const mapStateToProps = (state: GlobalState): StateProps => ({
   info: getOverlayInfo(state),
+  lights: state.lifting.refereeLights ?? null,
   language: state.language,
 });
 
-const mapDispatchToProps = (dispatch: Dispatch): DispatchProps => ({
-  overwriteStore: (state: GlobalState) => dispatch(overwriteStore(state)),
-});
-
-export default connect(mapStateToProps, mapDispatchToProps)(StreamOverlay);
+export default connect(mapStateToProps)(StreamOverlay);

@@ -19,12 +19,14 @@
 import {
   EnterAttemptAction,
   MarkLiftAction,
+  UndoLiftAction,
+  RefereeDecisionAction,
   SetLiftingGroupAction,
   OverrideAttemptAction,
   OverrideEntryIdAction,
   SetTableInfoAction,
 } from "../types/actionTypes";
-import { Flight, Lift } from "../types/dataTypes";
+import { Flight, Lift, RefereeDecision } from "../types/dataTypes";
 import { LiftingState } from "../types/stateTypes";
 
 // Sets a weightKg that doesn't have a good/failed value, for entering in attempts.
@@ -61,6 +63,26 @@ export const markLift = (entryId: number, lift: Lift, attemptOneIndexed: number,
     atMs: Date.now(),
   };
 };
+
+// Takes back a Good Lift or No Lift decision, putting the lifter back up.
+export const undoLift = (entryId: number, lift: Lift, attemptOneIndexed: number): UndoLiftAction => ({
+  type: "UNDO_LIFT",
+  entryId,
+  lift,
+  attemptOneIndexed,
+});
+
+// Records a referee's decision on an attempt.
+export const refereeDecision = (
+  seat: number,
+  decision: RefereeDecision,
+  attemptKey: string,
+): RefereeDecisionAction => ({
+  type: "REFEREE_DECISION",
+  seat,
+  decision,
+  attemptKey,
+});
 
 // Sets the current group of lifters.
 // This is always manually set by the score table.

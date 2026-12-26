@@ -19,8 +19,9 @@
 // The declaration clock: after a lifter's 1st or 2nd attempt is judged, they
 // have a set time (often one minute) to declare the weight of the next one.
 //
-// If time runs out first, the attempt is set for the lifter: 2.5 kg (5 lb)
-// more after a good lift, or the same weight again after a missed one.
+// If time runs out first, the attempt is set for the lifter: a set increase
+// (2.5 kg unless the meet says otherwise) after a good lift, or the same
+// weight again after a missed one.
 //
 // Only the moment each clock started is stored. Whether it still runs is
 // worked out from the entry: it stops once the next attempt is declared, and
@@ -28,7 +29,6 @@
 
 import { liftToAttemptFieldName, liftToStatusFieldName } from "./entry";
 import { attemptKg, isAttemptDeclared } from "./sport";
-import { lbs2kg } from "./units";
 
 import { DeclarationClock, Entry } from "../types/dataTypes";
 import { EnterAttemptAction, MarkLiftAction } from "../types/actionTypes";
@@ -55,8 +55,8 @@ export type TimedOutDeclaration = {
   weightKg: number; // As stored: a bodyweight attempt keeps its marker.
 };
 
-// The weight given to a lifter who didn't declare in time: 2.5 kg (5 lb in a
-// meet in pounds) more than a good lift, or the same weight after a miss.
+// The weight given to a lifter who didn't declare in time: the meet's
+// increase more than a good lift, or the same weight after a miss.
 export const getTimedOutWeightKg = (
   meet: MeetState,
   entry: Entry,
@@ -66,7 +66,9 @@ export const getTimedOutWeightKg = (
   const judgedKg = entry[liftToAttemptFieldName(lift)][attemptOneIndexed - 2];
   const judged = entry[liftToStatusFieldName(lift)][attemptOneIndexed - 2];
   if (judged !== 1) return judgedKg;
-  return attemptKg(judgedKg) + (meet.inKg ? 2.5 : lbs2kg(5));
+  // A bar loads in pairs of plates, so the squat goes up by at least 2.5 kg.
+  const increaseKg = meet.declarationIncreaseKg ?? 2.5;
+  return attemptKg(judgedKg) + (lift === "S" ? Math.max(increaseKg, 2.5) : increaseKg);
 };
 
 // Starts the clock for the attempt after the one just judged.

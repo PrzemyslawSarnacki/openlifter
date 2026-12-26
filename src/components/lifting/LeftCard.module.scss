@@ -83,3 +83,26 @@ div.nextText {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+// The plates on a dip belt, written out for the loaders.
+div.beltPlates {
+  padding: 4px 20px 10px 20px;
+  font-size: 26px;
+  font-weight: bold;
+}
+
+// Announces an attempt that would break a record.
+div.recordBanner {
+  margin-bottom: 10px;
+  padding: 6px 20px;
+  border-radius: $border-rounding;
+  background-color: #b8860b;
+  color: $color-light;
+  font-size: 20px;
+
+  div.recordTitle {
+    font-size: 30px;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+}

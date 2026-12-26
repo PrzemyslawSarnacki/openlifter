@@ -155,6 +155,7 @@
 }
 
 .weight {
+  position: relative;
   flex: 0 0 auto;
   min-width: 190px;
   padding: 14px 26px;
@@ -166,4 +167,17 @@
   font-size: 48px;
   font-weight: bold;
   white-space: nowrap;
+}
+
+// Shown over the weight when a good lift would break a record.
+.recordBadge {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8a1c1c;
 }

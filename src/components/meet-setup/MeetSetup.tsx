@@ -39,6 +39,8 @@ import WeightClassesSelect from "./WeightClassesSelect";
 import BarAndCollarsWeightKg from "./BarAndCollarsWeightKg";
 import Plates from "./Plates";
 import YesNoButton from "../common/YesNoButton";
+import RulesPresets from "./RulesPresets";
+import RecordsSetup from "./RecordsSetup";
 
 import { getString, localizeEvent, localizeFormula, localizeSport } from "../../logic/strings";
 import {
@@ -56,9 +58,16 @@ import { Dispatch } from "redux";
 import { assertString, assertFormula, assertAgeCoefficients, assertSport } from "../../types/utils";
 import { Event, Language, Sport, Validation } from "../../types/dataTypes";
 import { formatClock } from "../../logic/declarationClock";
+import { displayWeight } from "../../logic/units";
 
 // The choices for the declaration clock, in seconds; 0 is off.
 const DECLARATION_TIMER_CHOICES = [0, 30, 60, 90, 120, 180];
+
+// The choices for the increase given when time runs out, in kg.
+const DECLARATION_INCREASE_CHOICES = [0.5, 1, 1.25, 2.5, 5];
+
+// The choices for the least increase after a good lift, in kg; 0 is none.
+const MIN_INCREASE_CHOICES = [0, 0.5, 1, 1.25, 2.5, 5];
 
 interface StateProps {
   meet: MeetState;
@@ -77,6 +86,8 @@ interface DispatchProps {
   setCombineSingleAndMulti: (bool: boolean) => void;
   setAllow4thAttempts: (bool: boolean) => void;
   setDeclarationTimerSeconds: (seconds: number) => void;
+  setDeclarationIncreaseKg: (kg: number) => void;
+  setMinAttemptIncreaseKg: (kg: number) => void;
   setInKg: (bool: boolean) => void;
   setShowAlternateUnits: (bool: boolean) => void;
   setFormula: (event: React.BaseSyntheticEvent) => void;
@@ -264,6 +275,7 @@ class MeetSetup extends React.Component<Props, InternalState> {
               </Card.Header>
               <Card.Body>
                 {isPowerlifting && <AutoFillRules onChange={() => this.setState({ ticker: this.state.ticker + 1 })} />}
+                {!isPowerlifting && <RulesPresets onChange={() => this.setState({ ticker: this.state.ticker + 1 })} />}
                 <DivisionSelect key={this.state.ticker + "-divselect"} />
                 <WeightClassesSelect sex="M" label={stringMensClasses} key={this.state.ticker + "-M"} />
                 <WeightClassesSelect sex="F" label={stringWomensClasses} key={this.state.ticker + "-F"} />
@@ -375,7 +387,7 @@ class MeetSetup extends React.Component<Props, InternalState> {
                   />
                 </FormGroup>
 
-                <FormGroup>
+                <FormGroup key={this.state.ticker + "-declaration-timer"}>
                   <Form.Label>
                     <FormattedMessage
                       id="meet-setup.declaration-timer"
@@ -399,7 +411,63 @@ class MeetSetup extends React.Component<Props, InternalState> {
                   <Form.Text className="text-muted">
                     <FormattedMessage
                       id="meet-setup.declaration-timer-help"
-                      defaultMessage="The clock starts when an attempt is judged and stops once the lifter's next weight is entered. If time runs out, the attempt is set for them: 2.5 kg more after a good lift, or the same weight after a miss. It shows on the Lifting page and in the stream overlay."
+                      defaultMessage="The clock starts when an attempt is judged and stops once the lifter's next weight is entered. If time runs out, the attempt is set for them: the increase below after a good lift, or the same weight after a miss. It shows on the Lifting page and in the stream overlay."
+                    />
+                  </Form.Text>
+                </FormGroup>
+
+                {this.props.meet.declarationTimerSeconds > 0 && (
+                  <FormGroup key={this.state.ticker + "-declaration-increase"}>
+                    <Form.Label>
+                      <FormattedMessage
+                        id="meet-setup.declaration-increase"
+                        defaultMessage="Increase after a good lift when time runs out"
+                      />
+                    </Form.Label>
+                    <FormControl
+                      as="select"
+                      value={String(this.props.meet.declarationIncreaseKg)}
+                      onChange={(e: React.BaseSyntheticEvent) =>
+                        this.props.setDeclarationIncreaseKg(Number(e.currentTarget.value))
+                      }
+                      className="custom-select"
+                    >
+                      {DECLARATION_INCREASE_CHOICES.map((kg) => (
+                        <option key={kg} value={String(kg)}>
+                          {displayWeight(kg, language)} kg
+                        </option>
+                      ))}
+                    </FormControl>
+                  </FormGroup>
+                )}
+
+                <FormGroup key={this.state.ticker + "-min-increase"}>
+                  <Form.Label>
+                    <FormattedMessage
+                      id="meet-setup.min-attempt-increase"
+                      defaultMessage="Least increase after a good lift"
+                    />
+                  </Form.Label>
+                  <FormControl
+                    as="select"
+                    value={String(this.props.meet.minAttemptIncreaseKg)}
+                    onChange={(e: React.BaseSyntheticEvent) =>
+                      this.props.setMinAttemptIncreaseKg(Number(e.currentTarget.value))
+                    }
+                    className="custom-select"
+                  >
+                    {MIN_INCREASE_CHOICES.map((kg) => (
+                      <option key={kg} value={String(kg)}>
+                        {kg === 0
+                          ? getString("meet-setup.min-attempt-increase-none", language)
+                          : displayWeight(kg, language) + " kg"}
+                      </option>
+                    ))}
+                  </FormControl>
+                  <Form.Text className="text-muted">
+                    <FormattedMessage
+                      id="meet-setup.min-attempt-increase-help"
+                      defaultMessage="A smaller increase is highlighted in the lifting table, but still allowed."
                     />
                   </Form.Text>
                 </FormGroup>
@@ -413,6 +481,8 @@ class MeetSetup extends React.Component<Props, InternalState> {
                     no={stringNo}
                   />
                 </FormGroup>
+
+                <RecordsSetup />
               </Card.Body>
             </Card>
           </Col>
@@ -476,6 +546,8 @@ const mapDispatchToProps = (dispatch: Dispatch): DispatchProps => ({
   setCombineSingleAndMulti: (bool) => dispatch(updateMeet({ combineSingleAndMulti: bool })),
   setAllow4thAttempts: (bool) => dispatch(updateMeet({ allow4thAttempts: bool })),
   setDeclarationTimerSeconds: (seconds) => dispatch(updateMeet({ declarationTimerSeconds: seconds })),
+  setDeclarationIncreaseKg: (kg) => dispatch(updateMeet({ declarationIncreaseKg: kg })),
+  setMinAttemptIncreaseKg: (kg) => dispatch(updateMeet({ minAttemptIncreaseKg: kg })),
   setInKg: (bool) => dispatch(setInKg(bool)),
   setShowAlternateUnits: (bool) => dispatch(updateMeet({ showAlternateUnits: bool })),
   setFormula: (event) =>

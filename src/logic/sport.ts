@@ -256,7 +256,8 @@ export const getFormulasForSport = (sport: Sport): ReadonlyArray<Formula> => {
         "Wilks",
       ];
     case "streetlifting":
-      return ["RIS 2026", "RIS 2025", "RIS 2024", "Total"];
+      // Bodyweight Multiple ranks pound for pound: the total over bodyweight.
+      return ["RIS 2026", "RIS 2025", "RIS 2024", "Bodyweight Multiple", "Total"];
     default:
       checkExhausted(sport);
       return [];

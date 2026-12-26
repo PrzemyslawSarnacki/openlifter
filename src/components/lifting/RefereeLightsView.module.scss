@@ -1,0 +1,50 @@
+// Referee lights: white for good, red for no lift.
+
+.lights {
+  display: flex;
+  justify-content: center;
+  gap: 4%;
+}
+
+.large {
+  padding: 12px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: #111111;
+
+  .light {
+    width: 90px;
+    height: 90px;
+  }
+}
+
+.small {
+  gap: 10px;
+
+  .light {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+.light {
+  border-radius: 50%;
+  border: 3px solid #444444;
+  background: #222222;
+}
+
+.decided {
+  border-color: #f2cc60;
+}
+
+.good {
+  background: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 0 18px rgba(255, 255, 255, 0.8);
+}
+
+.bad {
+  background: #e5332a;
+  border-color: #e5332a;
+  box-shadow: 0 0 18px rgba(229, 51, 42, 0.8);
+}

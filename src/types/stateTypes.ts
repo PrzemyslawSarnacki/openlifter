@@ -23,6 +23,10 @@
 
 import {
   DeclarationClock,
+  Judgment,
+  MeetRecord,
+  RefereeInput,
+  RefereeLights,
   Entry,
   Event,
   Flight,
@@ -65,6 +69,9 @@ export type MeetState = {
   readonly combineSingleAndMulti: boolean;
   readonly allow4thAttempts: boolean;
   readonly declarationTimerSeconds: number; // Time to declare the 2nd and 3rd attempts; 0 is off.
+  readonly declarationIncreaseKg: number; // Added after a good lift when time runs out.
+  readonly minAttemptIncreaseKg: number; // Least increase after a good lift; 0 is none.
+  readonly records: ReadonlyArray<MeetRecord>; // Records lifters may break at this meet.
   readonly roundTotalsDown: boolean;
 
   // Weights and Loading Setup.
@@ -99,6 +106,9 @@ export type LiftingState = {
   readonly overrideEntryId: number | null;
   readonly columnDivisionWidthPx: number;
   readonly declarationClocks: ReadonlyArray<DeclarationClock>;
+  readonly judgmentHistory: ReadonlyArray<Judgment>; // The latest last.
+  readonly refereeInput: RefereeInput;
+  readonly refereeLights: RefereeLights | null;
 };
 
 export type GlobalState = {

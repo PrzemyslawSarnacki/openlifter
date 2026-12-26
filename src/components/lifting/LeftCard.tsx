@@ -26,10 +26,11 @@ import { FormattedMessage } from "react-intl";
 import { selectPlates, makeLoadingRelative } from "../../logic/barLoad";
 import { liftToAttemptFieldName } from "../../logic/entry";
 import { getString } from "../../logic/strings";
-import { kg2lbs, displayWeightOnePlace } from "../../logic/units";
+import { kg2lbs, displayWeight, displayWeightOnePlace } from "../../logic/units";
 
 import BarLoad from "./BarLoad";
 import DeclarationClocks from "./DeclarationClocks";
+import { describeRecordAttempts, getRecordAttempts } from "../../logic/records";
 
 import styles from "./LeftCard.module.scss";
 
@@ -168,8 +169,26 @@ class LeftCard extends React.Component<Props> {
       }
     }
 
+    // Whether a good lift would break a record.
+    let recordBanner = null;
+    if (this.props.currentEntryId !== null) {
+      const entry = this.props.registration.entries[this.props.registration.lookup[this.props.currentEntryId]];
+      const lift = this.props.lifting.lift;
+      const attempts =
+        entry !== undefined ? getRecordAttempts(this.props.meet, entry, lift, this.props.attemptOneIndexed) : [];
+      if (attempts.length > 0) {
+        recordBanner = (
+          <div className={styles.recordBanner}>
+            <div className={styles.recordTitle}>{getString("records.record-attempt", language)}</div>
+            <div>{describeRecordAttempts(this.props.meet, attempts, lift, language)}</div>
+          </div>
+        );
+      }
+    }
+
     return (
       <div className={styles.container}>
+        {recordBanner}
         <div className={styles.activeCard}>
           <div className={styles.loadingBar}>
             <div className={styles.attemptText}>
@@ -183,6 +202,17 @@ class LeftCard extends React.Component<Props> {
                 inKg={this.props.inKg}
               />
             </div>
+            {isBelt && current.weightKg > 0 && (
+              <div className={styles.beltPlates}>
+                {getString("lifting.belt-plates", language).replace(
+                  "{plates}",
+                  currentLoading
+                    .filter((p) => p.weightAny > 0)
+                    .map((p) => displayWeight(p.weightAny, language))
+                    .join(" + ") + (this.props.inKg ? " kg" : " lb"),
+                )}
+              </div>
+            )}
           </div>
         </div>
         <DeclarationClocks variant="lifting" />

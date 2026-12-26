@@ -17,7 +17,13 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import { newDefaultEntry, liftToAttemptFieldName, liftToStatusFieldName } from "../logic/entry";
-import { RegistrationAction, OverwriteStoreAction, EnterAttemptAction, MarkLiftAction } from "../types/actionTypes";
+import {
+  RegistrationAction,
+  OverwriteStoreAction,
+  EnterAttemptAction,
+  MarkLiftAction,
+  UndoLiftAction,
+} from "../types/actionTypes";
 import { Entry, Lift, FieldKg } from "../types/dataTypes";
 import { RegistrationState } from "../types/stateTypes";
 import { checkExhausted } from "../types/utils";
@@ -48,7 +54,7 @@ const initialState: RegistrationState = {
   lookup: {},
 };
 
-type Action = RegistrationAction | EnterAttemptAction | MarkLiftAction | OverwriteStoreAction;
+type Action = RegistrationAction | EnterAttemptAction | MarkLiftAction | UndoLiftAction | OverwriteStoreAction;
 
 type NumberLookup = {
   [id: number]: number;
@@ -172,12 +178,24 @@ export default function registrationReducer(
       newfields[field] = newarray;
 
       // Make a new entry from the old entry, with the attempts field overwritten.
-      newEntries[index] = Object.assign(oldEntry, newfields);
+      // The old entry must stay unchanged, so that views showing it update.
+      newEntries[index] = Object.assign({}, oldEntry, newfields);
 
       return {
         ...state,
         entries: newEntries,
       };
+    }
+
+    case "UNDO_LIFT": {
+      const fieldStatus = liftToStatusFieldName(action.lift);
+      const index = state.entries.findIndex((obj) => obj.id === action.entryId);
+      if (index === -1) return state;
+      const statuses = state.entries[index][fieldStatus].slice();
+      statuses[action.attemptOneIndexed - 1] = 0;
+      const newEntries: Array<Entry> = state.entries.slice();
+      newEntries[index] = { ...state.entries[index], [fieldStatus]: statuses };
+      return { ...state, entries: newEntries };
     }
 
     case "MARK_LIFT": {

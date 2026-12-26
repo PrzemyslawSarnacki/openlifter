@@ -28,8 +28,9 @@ import { enterAttempt } from "../../actions/liftingActions";
 import { kg2lbs, lbs2kg, string2number, displayWeight } from "../../logic/units";
 import { attemptKg, isAttemptDeclared, toStoredAttemptKg } from "../../logic/sport";
 
-import { Entry, Language, Lift, Sport, Validation } from "../../types/dataTypes";
+import { Entry, Language, Lift, Sport, TranslationId, Validation } from "../../types/dataTypes";
 import { GlobalState } from "../../types/stateTypes";
+import { getString } from "../../logic/strings";
 
 import styles from "./LiftingTable.module.scss";
 import { Dispatch } from "redux";
@@ -38,6 +39,7 @@ interface StateProps {
   inKg: boolean;
   sport: Sport;
   language: Language;
+  minAttemptIncreaseKg: number;
 }
 
 interface OwnProps {
@@ -67,24 +69,43 @@ class AttemptInput extends React.Component<Props, InternalState> {
     this.handleChange = this.handleChange.bind(this);
     this.handleBlur = this.handleBlur.bind(this);
 
-    const fieldKg = liftToAttemptFieldName(this.props.lift);
-    const weightKg: number = this.props.entry[fieldKg][this.props.attemptOneIndexed - 1];
-
-    let weightStr = "";
-    if (isAttemptDeclared(weightKg)) {
-      const realKg = attemptKg(weightKg);
-      weightStr = displayWeight(this.props.inKg ? realKg : kg2lbs(realKg), this.props.language);
-    }
-
+    const weightStr = this.storedWeightText();
     this.state = {
       lastGoodValue: weightStr,
       value: weightStr,
     };
   }
 
-  validate = (): Validation => {
+  // The saved attempt as it is typed, or "" if none is declared.
+  storedWeightText = (): string => {
+    const fieldKg = liftToAttemptFieldName(this.props.lift);
+    const weightKg: number = this.props.entry[fieldKg][this.props.attemptOneIndexed - 1];
+    if (!isAttemptDeclared(weightKg)) return "";
+    const realKg = attemptKg(weightKg);
+    return displayWeight(this.props.inKg ? realKg : kg2lbs(realKg), this.props.language);
+  };
+
+  // Follow changes made elsewhere, like the declaration clock setting the
+  // attempt, unless the weight is being typed in this field right now.
+  componentDidUpdate() {
+    const stored = this.storedWeightText();
+    if (stored === this.state.lastGoodValue) return;
+    if (document.activeElement === document.getElementById(this.props.id)) return;
+    this.setState({ lastGoodValue: stored, value: stored });
+  }
+
+  validate = (): Validation => this.check().validation;
+
+  // Whether the typed weight is allowed, and if not, why.
+  check = (): { validation: Validation; reason: string } => {
+    const ok = { validation: null, reason: "" };
+    const fail = (validation: Validation, id: TranslationId) => ({
+      validation,
+      reason: getString(id, this.props.language),
+    });
+
     let { value } = this.state;
-    if (value === "") return null;
+    if (value === "") return ok;
 
     // Allow use of commas as decimal separator.
     value = value.replace(",", ".");
@@ -92,9 +113,7 @@ class AttemptInput extends React.Component<Props, InternalState> {
     // Handle all errors before all warnings.
     // Check that the input is a number.
     const asNumber = Number(value);
-    if (isNaN(asNumber)) return "error";
-    if (!isFinite(asNumber)) return "error";
-    if (asNumber < 0) return "error";
+    if (isNaN(asNumber) || !isFinite(asNumber) || asNumber < 0) return fail("error", "lifting.attempt-not-a-weight");
 
     // The bar weight must be monotonically increasing between attempts.
     if (this.props.attemptOneIndexed > 1) {
@@ -112,24 +131,33 @@ class AttemptInput extends React.Component<Props, InternalState> {
         const prevWeightKg = entry[fieldKg][i];
 
         // Disallow this weight if it's a decrease from a previous attempt.
-        if (prevWeightKg > asKg) return "error";
+        if (prevWeightKg > asKg) return fail("error", "lifting.attempt-lower");
 
         if (prevWeightKg === asKg) {
           const prevStatus = entry[fieldStatus][i];
 
           // Disallow this weight if it was already successfully lifted.
-          if (prevStatus === 1) return "error";
+          if (prevStatus === 1) return fail("error", "lifting.attempt-already-made");
 
           // If the weight is a repeat but has no status, allow it, but complain.
-          if (prevStatus === 0) return "warning";
+          if (prevStatus === 0) return fail("warning", "lifting.attempt-repeat");
+        }
+      }
+
+      // The meet may require a minimum increase after a good lift.
+      const minIncreaseKg = this.props.minAttemptIncreaseKg;
+      const prevKg = entry[fieldKg][prevAttemptOneIndexed - 1];
+      if (minIncreaseKg > 0 && entry[fieldStatus][prevAttemptOneIndexed - 1] === 1) {
+        if (attemptKg(asKg) - attemptKg(prevKg) < minIncreaseKg - 0.001) {
+          return fail("warning", "lifting.attempt-below-min-increase");
         }
       }
     }
 
     // Streetlifting loads in finer increments than powerlifting.
     const increment = this.props.sport === "streetlifting" ? 0.25 : 2.5;
-    if (asNumber % increment !== 0) return "warning";
-    return null;
+    if (asNumber % increment !== 0) return fail("warning", "lifting.attempt-odd-increment");
+    return ok;
   };
 
   handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -174,7 +202,7 @@ class AttemptInput extends React.Component<Props, InternalState> {
   };
 
   render() {
-    const validation: Validation = this.validate();
+    const { validation, reason } = this.check();
 
     return (
       <Form.Group style={{ marginBottom: 0 }}>
@@ -186,6 +214,7 @@ class AttemptInput extends React.Component<Props, InternalState> {
           onKeyDown={this.handleKeyDown}
           onChange={this.handleChange}
           onBlur={this.handleBlur}
+          title={reason !== "" ? reason : undefined}
           // Nothing for Valid == we don't want borders.
           isInvalid={validation === "error"}
           // Special rules in the _openlifter.scss override warning styles.
@@ -201,6 +230,7 @@ const mapStateToProps = (state: GlobalState): StateProps => ({
   inKg: state.meet.inKg,
   sport: state.meet.sport,
   language: state.language,
+  minAttemptIncreaseKg: state.meet.minAttemptIncreaseKg,
 });
 
 const mapDispatchToProps = (dispatch: Dispatch): DispatchProps => ({

@@ -26,6 +26,8 @@ import { attemptKg, getLiftsInEvent, isAttemptDeclared, isBeltLift, isBodyweight
 import { getString, localizeEvent, localizeLift } from "./strings";
 import { displayWeight, kg2lbs } from "./units";
 import { getWeightClassStr } from "../reducers/meetReducer";
+import { describeRecordAttempts, getRecordAttempts } from "./records";
+import { getAttemptKey } from "./referees";
 
 import { Entry, Lift, LiftStatus } from "../types/dataTypes";
 import { GlobalState, MeetState } from "../types/stateTypes";
@@ -45,6 +47,8 @@ export type OverlayInfo = {
   total: string; // The total of good lifts so far, or "".
   place: number | null; // Projected place in their category, if placed.
   next: { name: string; weight: string } | null;
+  record: string; // The records a good lift would break, or "".
+  attemptKey: string; // Names the attempt, to match referee lights to it.
 };
 
 // Reads the session that redux-persist saved: an object of JSON strings, one
@@ -125,7 +129,7 @@ const getPlace = (state: GlobalState, entry: Entry): number | null => {
 
 // Everything the overlay shows, or null when no one is up.
 export const getOverlayInfo = (state: GlobalState): OverlayInfo | null => {
-  const { lifting, language } = state;
+  const { lifting, meet, language } = state;
   const entriesInFlight = state.registration.entries.filter(
     (e) => e.day === lifting.day && e.platform === lifting.platform && e.flight === lifting.flight,
   );
@@ -167,5 +171,60 @@ export const getOverlayInfo = (state: GlobalState): OverlayInfo | null => {
     total: getRunningTotal(state, entry),
     place: getPlace(state, entry),
     next,
+    attemptKey: getAttemptKey(entry.id, lift, order.attemptOneIndexed),
+    record: describeRecordAttempts(meet, getRecordAttempts(meet, entry, lift, order.attemptOneIndexed), lift, language),
   };
+};
+
+export type UpcomingLifter = {
+  name: string;
+  details: string;
+  liftLine: string; // Like "Muscle-up · Attempt 2".
+  weight: string;
+};
+
+const upcoming = (state: GlobalState, entry: Entry, attemptOneIndexed: number): UpcomingLifter => {
+  const lift = state.lifting.lift;
+  return {
+    name: entry.name,
+    details: getDetails(state, entry),
+    liftLine: getString("overlay.lift-attempt", state.language)
+      .replace("{lift}", localizeLift(lift, state.language))
+      .replace("{attempt}", String(attemptOneIndexed)),
+    weight: attemptText(state, lift, entry[liftToAttemptFieldName(lift)][attemptOneIndexed - 1], true),
+  };
+};
+
+// The lifter on the platform, on deck and in the hole, for the warm-up room.
+// The one in the hole comes from the lifting order as it will be once the
+// current lifter has lifted, so it follows the same rules as the Lifting page.
+export const getUpcomingLifters = (state: GlobalState): Array<UpcomingLifter> => {
+  const { lifting } = state;
+  const inFlight = (entries: ReadonlyArray<Entry>) =>
+    entries.filter((e) => e.day === lifting.day && e.platform === lifting.platform && e.flight === lifting.flight);
+
+  const entries = inFlight(state.registration.entries);
+  const now = getLiftingOrder(entries, lifting);
+  const current = entries.find((e) => e.id === now.currentEntryId);
+  if (current === undefined) return [];
+
+  const result = [upcoming(state, current, now.attemptOneIndexed)];
+  const onDeck = entries.find((e) => e.id === now.nextEntryId);
+  if (onDeck === undefined || now.nextAttemptOneIndexed === null) return result;
+  result.push(upcoming(state, onDeck, now.nextAttemptOneIndexed));
+
+  // Pretend the current lifter has lifted, and ask who comes after on deck.
+  const statusField = liftToStatusFieldName(lifting.lift);
+  const afterCurrent = entries.map((e) => {
+    if (e.id !== current.id) return e;
+    const statuses = e[statusField].slice();
+    statuses[now.attemptOneIndexed - 1] = 1;
+    return { ...e, [statusField]: statuses };
+  });
+  const later = getLiftingOrder(afterCurrent, { ...lifting, overrideAttempt: null, overrideEntryId: null });
+  const inTheHole = afterCurrent.find((e) => e.id === later.nextEntryId);
+  if (inTheHole !== undefined && later.nextAttemptOneIndexed !== null) {
+    result.push(upcoming(state, inTheHole, later.nextAttemptOneIndexed));
+  }
+  return result;
 };

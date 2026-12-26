@@ -37,10 +37,14 @@ import Navigation from "./components/Navigation";
 import configureStore from "./store";
 
 import { getDefaultLanguage } from "./logic/strings";
+import { getDisplayWindow } from "./logic/displayWindows";
+import UpdateBanner from "./components/UpdateBanner";
+import BackupBanner from "./components/BackupBanner";
+import RelayPublisher from "./components/relay/RelayPublisher";
 
-// The stream overlay window shows the meet that the Lifting page saves, so it
-// must never save its own copy: that could overwrite newer results.
-const isStreamOverlay = (): boolean => window.location.search.startsWith("?overlay");
+// Display windows show the meet that the Lifting page saves, so they must
+// never save their own copy: that could overwrite newer results.
+const isDisplayWindow = (): boolean => getDisplayWindow() !== null;
 
 class App extends React.Component {
   render() {
@@ -59,13 +63,16 @@ class App extends React.Component {
           loading={null}
           persistor={persistor}
           onBeforeLift={() => {
-            if (isStreamOverlay()) persistor.pause();
+            if (isDisplayWindow()) persistor.pause();
           }}
         >
           <OpenLifterIntlProvider>
             <BrowserRouter basename={process.env.REACT_APP_ROUTER_BASENAME}>
               <div>
-                {!isStreamOverlay() && <Navigation />}
+                {!isDisplayWindow() && <Navigation />}
+                {!isDisplayWindow() && <UpdateBanner />}
+                {!isDisplayWindow() && <BackupBanner />}
+                {!isDisplayWindow() && <RelayPublisher />}
                 <Routes>
                   <Route path="/" element={<RootContainer />} />
                   <Route path="/meet-setup" element={<MeetSetupContainer />} />

@@ -29,6 +29,7 @@ import CardDeck from "react-bootstrap/CardDeck";
 import FormControl from "react-bootstrap/FormControl";
 
 import { saveAs } from "file-saver";
+import { openDisplayWindow } from "../../logic/displayWindows";
 
 import ByDivision from "./ByDivision";
 import ByPoints from "./ByPoints";
@@ -428,6 +429,30 @@ class ResultsView extends React.Component<Props, InternalState> {
             </Card.Body>
           </Card>
 
+          <Card style={{ marginBottom: "17px" }}>
+            <Card.Header>
+              <FormattedMessage id="results.after-meet-card-header" defaultMessage="After the Meet" />
+            </Card.Header>
+            <Card.Body>
+              <Button variant="outline-primary" onClick={() => openDisplayWindow("print-results", "")}>
+                <FormattedMessage id="results.print-results-button" defaultMessage="Print Results" />
+              </Button>
+              <Button
+                variant="outline-primary"
+                onClick={() => openDisplayWindow("certificates", "")}
+                style={{ marginLeft: "14px" }}
+              >
+                <FormattedMessage id="results.certificates-button" defaultMessage="Podium Certificates" />
+              </Button>
+              <Button
+                variant="outline-primary"
+                onClick={() => openDisplayWindow("share-cards", "")}
+                style={{ marginLeft: "14px" }}
+              >
+                <FormattedMessage id="results.share-cards-button" defaultMessage="Share Cards" />
+              </Button>
+            </Card.Body>
+          </Card>
           <Card style={{ marginBottom: "17px" }}>
             <Card.Header>
               <FormattedMessage id="results.export-results-card-header" defaultMessage="Export Official Results" />

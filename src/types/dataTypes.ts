@@ -157,6 +157,35 @@ export type DeclarationClock = {
   readonly timedOut?: boolean; // Time ran out, so the attempt was set for the lifter.
 };
 
+// A record to beat, as imported from the federation's record list.
+export type MeetRecord = {
+  readonly sex: Sex;
+  readonly weightClass: string; // As shown in results, like "75" or "85+"; "" for any.
+  readonly division: string; // "" for any.
+  readonly lift: Lift | "total";
+  readonly event: Event | ""; // For totals: the event it was set in; "" for any.
+  readonly kg: number;
+  readonly holder: string;
+};
+
+// A referee's decision on an attempt, and the three referees' lights.
+export type RefereeDecision = "good" | "bad";
+export type RefereeLights = {
+  readonly attemptKey: string; // Which attempt, from getAttemptKey().
+  readonly decisions: ReadonlyArray<RefereeDecision | null>; // Left, center, right.
+};
+
+// Where referee decisions come from: the scoring table's buttons only, three
+// keypads on the scoring computer, or the referees' phones via the relay.
+export type RefereeInput = "off" | "keyboard" | "relay";
+
+// A Good Lift or No Lift decision, remembered so it can be undone.
+export type Judgment = {
+  readonly entryId: number;
+  readonly lift: Lift;
+  readonly attemptOneIndexed: number;
+};
+
 export type LiftingOrder = {
   orderedEntries: Array<Entry>;
   attemptOneIndexed: number;

@@ -25,12 +25,12 @@ import Card from "react-bootstrap/Card";
 import Table from "react-bootstrap/Table";
 
 import { getFinalResults } from "../../logic/divisionPlace";
-import { getWeightClassStr, getWeightClassLbsStr, wtclsStrKg2Lbs } from "../../reducers/meetReducer";
+import { getWeightClassStr, getWeightClassLbsStr } from "../../reducers/meetReducer";
 import { getFinalEventTotalKg, hasEventTotal, entryHasLifted } from "../../logic/entry";
 import { kg2lbs, displayWeight, displayPoints, displayPlaceOrdinal } from "../../logic/units";
 
-import { getString, localizeEquipment, localizeEvent, localizeWeightClassStr } from "../../logic/strings";
-import { renderLiftCells, renderLiftHeaders, fillTitleTemplate } from "./liftColumns";
+import { getString } from "../../logic/strings";
+import { renderLiftCells, renderLiftHeaders, getCategoryTitle } from "./liftColumns";
 import { getPoints } from "../../logic/coefficients/coefficients";
 
 import { Category, CategoryResults } from "../../logic/divisionPlace";
@@ -146,24 +146,9 @@ class ByDivision extends React.Component<Props> {
     );
   };
 
-  mapSexToLabel = (sex: Sex, language: Language): string => {
-    switch (sex) {
-      case "M":
-        return getString("results.mens", language);
-      case "F":
-        return getString("results.womens", language);
-      case "Mx":
-        return getString("results.mxs", language);
-      default:
-        checkExhausted(sex);
-        return "";
-    }
-  };
-
   renderCategoryResults = (results: CategoryResults, key: number): JSX.Element | null => {
     const { category, orderedEntries } = results;
     const language = this.props.language;
-    const sex: string = this.mapSexToLabel(category.sex, language);
 
     // Gather rows.
     const rows = [];
@@ -179,39 +164,7 @@ class ByDivision extends React.Component<Props> {
       return null;
     }
 
-    // Streetlifting has no equipment categories.
-    let eqpstr: string =
-      this.props.meet.sport === "powerlifting" ? localizeEquipment(category.equipment, language) : "";
-    if (this.props.combineSleevesAndWraps && (category.equipment === "Sleeves" || category.equipment === "Wraps")) {
-      eqpstr = getString("results.combined-sleeves-wraps", language);
-    } else if (
-      this.props.combineSingleAndMulti &&
-      (category.equipment === "Single-ply" || category.equipment === "Multi-ply")
-    ) {
-      eqpstr = getString("results.combined-single-multi", language);
-    }
-
-    const units = this.props.inKg
-      ? getString("results.spoken-unit-kilo", language)
-      : getString("results.spoken-unit-pound", language);
-
-    // Convert the category.weightClassStr to pounds.
-    let wtcls = localizeWeightClassStr(category.weightClassStr, language);
-    if (category.weightClassStr !== "" && !this.props.inKg) {
-      wtcls = wtclsStrKg2Lbs(category.weightClassStr);
-    }
-
-    const template = getString("results.division-template", language);
-    const division = fillTitleTemplate(
-      this.props.meet.sport,
-      template
-        .replace("{sex}", sex)
-        .replace("{weightClass}", wtcls)
-        .replace("{spokenUnits}", category.weightClassStr !== "" ? units : "")
-        .replace("{equipment}", eqpstr)
-        .replace("{division}", category.division)
-        .replace("{event}", localizeEvent(category.event, language)),
-    );
+    const division = getCategoryTitle(this.props.meet, category, language);
 
     return (
       <Card key={key} style={{ marginTop: "17px" }}>

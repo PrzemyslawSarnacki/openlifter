@@ -125,11 +125,11 @@ describe("declaration clock", () => {
     expect(getTimedOutDeclarations(state, 60_000).map((d) => d.weightKg)).toEqual([2.5, BODYWEIGHT_ATTEMPT_KG]);
   });
 
-  it("gives 5 lb more in a meet in pounds", () => {
+  it("uses the meet's own increase", () => {
     let state = makeState(60);
-    state = rootReducer(state, updateMeet({ inKg: false }));
+    state = rootReducer(state, updateMeet({ declarationIncreaseKg: 1.25 }));
     state = rootReducer(state, mark(0, 1, true, 0));
-    expect(getTimedOutDeclarations(state, 60_000)[0].weightKg).toBeCloseTo(10 + 2.26796, 4);
+    expect(getTimedOutDeclarations(state, 60_000)[0].weightKg).toEqual(11.25);
   });
 
   it("shows nothing when the clock is off", () => {

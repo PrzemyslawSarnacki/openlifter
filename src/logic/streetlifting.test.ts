@@ -237,6 +237,9 @@ describe("lifting order with bodyweight attempts", () => {
       overrideEntryId: null,
       columnDivisionWidthPx: 0,
       declarationClocks: [],
+      judgmentHistory: [],
+      refereeInput: "off",
+      refereeLights: null,
     });
     expect(order.orderedEntries.map((e) => e.name)).toEqual(["Bodyweight", "Heavy", "Undeclared"]);
     expect(order.currentEntryId).toEqual(1);

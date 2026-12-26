@@ -33,6 +33,8 @@ import LanguageSelector from "../components/translations/LanguageSelector";
 import { overwriteStore } from "../actions/globalActions";
 
 import NewMeetModal from "../components/home/NewMeetModal";
+import BackupControls from "../components/home/BackupControls";
+import { noteManualSave } from "../logic/backup";
 import ErrorModal from "../components/ErrorModal";
 
 import { getString } from "../logic/strings";
@@ -155,6 +157,7 @@ class HomeContainer extends React.Component<Props, InternalState> {
     const state = JSON.stringify(this.props.redux);
     const blob = new Blob([state], { type: "application/json;charset=utf-8" });
     saveAs(blob, meetname + ".openlifter");
+    noteManualSave();
   };
 
   renderContinueButton = () => {
@@ -260,6 +263,7 @@ class HomeContainer extends React.Component<Props, InternalState> {
                   <Button variant="success" block onClick={this.handleSaveClick} style={buttonMargin}>
                     <FormattedMessage id="home.button-save-tofile" defaultMessage="Save to File" />
                   </Button>
+                  <BackupControls style={buttonMargin} />
                 </div>
               </Col>
 

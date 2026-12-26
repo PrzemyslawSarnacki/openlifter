@@ -18,7 +18,7 @@
 
 // Defines shared types produced by Redux actions.
 
-import { Entry, Event, Flight, Formula, Language, Lift, Sex, Sport } from "./dataTypes";
+import { Entry, Event, Flight, Formula, Language, Lift, Sex, Sport, RefereeDecision } from "./dataTypes";
 import { GlobalState, MeetState, LiftingState } from "./stateTypes";
 
 //////////////////////////////////////////////////////////
@@ -194,6 +194,22 @@ export interface MarkLiftAction {
   readonly attemptOneIndexed: number;
   readonly success: boolean;
   readonly atMs?: number; // When it was judged, for the declaration clock.
+}
+
+// Takes back the latest Good Lift or No Lift.
+export interface UndoLiftAction {
+  readonly type: "UNDO_LIFT";
+  readonly entryId: number;
+  readonly lift: Lift;
+  readonly attemptOneIndexed: number;
+}
+
+// A referee's decision arrived, from a keypad or a phone.
+export interface RefereeDecisionAction {
+  readonly type: "REFEREE_DECISION";
+  readonly seat: number; // 0 left, 1 center, 2 right.
+  readonly decision: RefereeDecision;
+  readonly attemptKey: string;
 }
 
 export interface SetLiftingGroupAction {

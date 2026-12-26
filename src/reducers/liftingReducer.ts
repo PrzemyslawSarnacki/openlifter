@@ -28,6 +28,8 @@
 import {
   EnterAttemptAction,
   MarkLiftAction,
+  UndoLiftAction,
+  RefereeDecisionAction,
   SetLiftingGroupAction,
   OverrideAttemptAction,
   OverrideEntryIdAction,
@@ -60,11 +62,23 @@ const initialState: LiftingState = {
 
   // When each lifter's time to declare their next attempt started.
   declarationClocks: [],
+
+  // Recent decisions, so a misclick can be undone.
+  judgmentHistory: [],
+
+  // Referee decisions on the attempt being judged.
+  refereeInput: "off",
+  refereeLights: null,
 };
+
+// How many decisions can be undone, one after another.
+const UNDO_DEPTH = 20;
 
 type Action =
   | EnterAttemptAction
   | MarkLiftAction
+  | UndoLiftAction
+  | RefereeDecisionAction
   | SetLiftingGroupAction
   | OverrideAttemptAction
   | OverrideEntryIdAction
@@ -75,14 +89,53 @@ type Action =
 
 export default function liftingReducer(state: LiftingState = initialState, action: Action): LiftingState {
   switch (action.type) {
-    case "MARK_LIFT": {
+    case "MARK_LIFT":
       // Unset any overrides, returning to normal lifting flow.
       return {
         ...state,
         overrideAttempt: null,
         overrideEntryId: null,
         declarationClocks: startDeclarationClock(state.declarationClocks ?? [], action),
+        refereeLights: null,
+        judgmentHistory: [
+          ...(state.judgmentHistory ?? []),
+          { entryId: action.entryId, lift: action.lift, attemptOneIndexed: action.attemptOneIndexed },
+        ].slice(-UNDO_DEPTH),
       };
+
+    case "UNDO_LIFT": {
+      // Forget the decision and the clock it started, and put the lifter back up.
+      const history = (state.judgmentHistory ?? []).slice();
+      const last = history[history.length - 1];
+      if (
+        last !== undefined &&
+        last.entryId === action.entryId &&
+        last.lift === action.lift &&
+        last.attemptOneIndexed === action.attemptOneIndexed
+      ) {
+        history.pop();
+      }
+      return {
+        ...state,
+        lift: action.lift,
+        overrideEntryId: action.entryId,
+        overrideAttempt: action.attemptOneIndexed,
+        declarationClocks: (state.declarationClocks ?? []).filter(
+          (c) => !(c.entryId === action.entryId && c.lift === action.lift),
+        ),
+        judgmentHistory: history,
+        refereeLights: null,
+      };
+    }
+
+    case "REFEREE_DECISION": {
+      // Decisions on another attempt start over.
+      const lights = state.refereeLights;
+      const decisions =
+        lights !== null && lights.attemptKey === action.attemptKey ? lights.decisions.slice() : [null, null, null];
+      if (action.seat < 0 || action.seat > 2) return state;
+      decisions[action.seat] = action.decision;
+      return { ...state, refereeLights: { attemptKey: action.attemptKey, decisions } };
     }
 
     case "ENTER_ATTEMPT":
@@ -156,6 +209,8 @@ export default function liftingReducer(state: LiftingState = initialState, actio
         overrideAttempt: state.overrideAttempt,
         overrideEntryId: state.overrideEntryId,
         declarationClocks: state.declarationClocks,
+        judgmentHistory: state.judgmentHistory,
+        refereeLights: state.refereeLights,
       };
     }
 

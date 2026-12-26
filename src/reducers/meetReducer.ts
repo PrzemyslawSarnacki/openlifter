@@ -87,6 +87,9 @@ const initialState: MeetState = {
   combineSingleAndMulti: false,
   allow4thAttempts: true,
   declarationTimerSeconds: 0,
+  declarationIncreaseKg: 2.5,
+  minAttemptIncreaseKg: 0,
+  records: [],
 
   // Weights and Loading Setup.
   inKg: true,
