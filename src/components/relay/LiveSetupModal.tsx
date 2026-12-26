@@ -180,12 +180,17 @@ class LiveSetupModal extends React.Component<Props, InternalState> {
           };
     }
     if (next.lifterSecret === "") next = { ...next, lifterSecret: makeSecret() };
+    // Referees' phones were in use before sharing stopped: use them again.
+    const phones = next.refereePhones === true;
+    next = { ...next, refereePhones: false };
     this.save(next);
+    if (phones && this.props.refereeInput === "off") this.props.setRefereeInput("relay");
     this.setState({ error: "", starting: false });
   };
 
   handleStop = () => {
-    if (this.state.config !== null) this.save({ ...this.state.config, live: false });
+    const phones = this.props.refereeInput === "relay";
+    if (this.state.config !== null) this.save({ ...this.state.config, live: false, refereePhones: phones });
     if (this.props.refereeInput === "relay") this.props.setRefereeInput("off");
   };
 
@@ -219,6 +224,14 @@ class LiveSetupModal extends React.Component<Props, InternalState> {
         {link("announce", getString("announce.title", language), makeViewerLink(config, "announce"))}
         {link("results", getString("live.view-results", language), makeViewerLink(config, "results"))}
         <h6 style={{ marginTop: 12 }}>{getString("live.referee-links", language)}</h6>
+        {this.props.refereeInput !== "relay" && (
+          <Alert variant="warning">
+            {getString("live.referee-phones-off", language)}{" "}
+            <Button size="sm" variant="warning" onClick={() => this.props.setRefereeInput("relay")}>
+              {getString("live.referee-phones-use", language)}
+            </Button>
+          </Alert>
+        )}
         {SEATS.map((seat) =>
           link(
             "ref-" + seat,

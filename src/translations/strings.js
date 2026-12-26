@@ -688,6 +688,13 @@ strings = strings.concat([
   { id: "lifter.declined-ok", defaultMessage: "Declined. The table knows you are not taking that attempt." },
 ]);
 
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "live.referee-phones-off", defaultMessage: "Referee lights aren't set to referees' phones, so the scoring table ignores these links." },
+  { id: "live.referee-phones-use", defaultMessage: "Use Referees' Phones" },
+  { id: "referee.not-listening", defaultMessage: "The scoring table isn't taking decisions from phones. Ask it to set Referee lights to Referees' phones in Live & Referees." },
+]);
+
 /* eslint-enable */
 
 exports.strings = strings;

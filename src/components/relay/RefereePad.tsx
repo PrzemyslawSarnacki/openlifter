@@ -107,6 +107,8 @@ class RefereePad extends React.Component<Props, InternalState> {
     );
     const info = this.props.info;
     const sent = this.state.sent !== null && info !== null && this.state.sent.attemptKey === info.attemptKey;
+    // The scoring computer only listens to phones when told to.
+    const listening = this.props.state.lifting.refereeInput === "relay";
 
     return (
       <div className={styles.pad}>
@@ -128,6 +130,7 @@ class RefereePad extends React.Component<Props, InternalState> {
               className={`${styles.button} ${styles.good} ${
                 sent && this.state.sent?.decision === "good" ? styles.chosen : ""
               }`}
+              disabled={!listening}
               onClick={() => this.decide("good")}
             >
               {getString("referee.good", language)}
@@ -137,11 +140,16 @@ class RefereePad extends React.Component<Props, InternalState> {
               className={`${styles.button} ${styles.bad} ${
                 sent && this.state.sent?.decision === "bad" ? styles.chosen : ""
               }`}
+              disabled={!listening}
               onClick={() => this.decide("bad")}
             >
               {getString("referee.no-lift", language)}
             </button>
-            <div className={styles.message}>{sent ? getString("referee.sent", language) : " "}</div>
+            {listening ? (
+              <div className={styles.message}>{sent ? getString("referee.sent", language) : " "}</div>
+            ) : (
+              <div className={styles.warning}>{getString("referee.not-listening", language)}</div>
+            )}
           </>
         )}
         {this.state.error !== "" && <div className={styles.error}>{this.state.error}</div>}

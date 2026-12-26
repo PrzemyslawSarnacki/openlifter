@@ -49,6 +49,7 @@ export type RelayConfig = {
   lifters: boolean; // Whether lifters may declare attempts from their phones.
   refereeKey: string; // Firebase: part of the referees' path. Public: their secret.
   lifterSecret: string; // Each lifter's own key is made from this.
+  refereePhones?: boolean; // Referees' phones were in use when sharing stopped.
 
   // Firebase only.
   databaseUrl: string; // Like https://my-meet-default-rtdb.europe-west1.firebasedatabase.app
