@@ -23,7 +23,8 @@ import { connect } from "react-redux";
 
 import Form from "react-bootstrap/Form";
 
-import { liftToAttemptFieldName, liftToStatusFieldName } from "../../logic/entry";
+import { checkAttemptWeight } from "../../logic/attemptCheck";
+import { liftToAttemptFieldName } from "../../logic/entry";
 import { enterAttempt } from "../../actions/liftingActions";
 import { kg2lbs, lbs2kg, string2number, displayWeight } from "../../logic/units";
 import { attemptKg, isAttemptDeclared, toStoredAttemptKg } from "../../logic/sport";
@@ -110,53 +111,16 @@ class AttemptInput extends React.Component<Props, InternalState> {
     // Allow use of commas as decimal separator.
     value = value.replace(",", ".");
 
-    // Handle all errors before all warnings.
-    // Check that the input is a number.
-    const asNumber = Number(value);
-    if (isNaN(asNumber) || !isFinite(asNumber) || asNumber < 0) return fail("error", "lifting.attempt-not-a-weight");
-
-    // The bar weight must be monotonically increasing between attempts.
-    if (this.props.attemptOneIndexed > 1) {
-      // Compare in stored form, so a 0 matches a previous bodyweight attempt.
-      const asKg = toStoredAttemptKg(this.props.lift, this.props.inKg ? asNumber : lbs2kg(asNumber));
-
-      const entry = this.props.entry;
-      const fieldKg = liftToAttemptFieldName(this.props.lift);
-      const fieldStatus = liftToStatusFieldName(this.props.lift);
-
-      const prevAttemptOneIndexed = this.props.attemptOneIndexed - 1;
-
-      // Check for validity against all previous attempts.
-      for (let i = 0; i < prevAttemptOneIndexed; ++i) {
-        const prevWeightKg = entry[fieldKg][i];
-
-        // Disallow this weight if it's a decrease from a previous attempt.
-        if (prevWeightKg > asKg) return fail("error", "lifting.attempt-lower");
-
-        if (prevWeightKg === asKg) {
-          const prevStatus = entry[fieldStatus][i];
-
-          // Disallow this weight if it was already successfully lifted.
-          if (prevStatus === 1) return fail("error", "lifting.attempt-already-made");
-
-          // If the weight is a repeat but has no status, allow it, but complain.
-          if (prevStatus === 0) return fail("warning", "lifting.attempt-repeat");
-        }
-      }
-
-      // The meet may require a minimum increase after a good lift.
-      const minIncreaseKg = this.props.minAttemptIncreaseKg;
-      const prevKg = entry[fieldKg][prevAttemptOneIndexed - 1];
-      if (minIncreaseKg > 0 && entry[fieldStatus][prevAttemptOneIndexed - 1] === 1) {
-        if (attemptKg(asKg) - attemptKg(prevKg) < minIncreaseKg - 0.001) {
-          return fail("warning", "lifting.attempt-below-min-increase");
-        }
-      }
-    }
-
-    // Streetlifting loads in finer increments than powerlifting.
-    const increment = this.props.sport === "streetlifting" ? 0.25 : 2.5;
-    if (asNumber % increment !== 0) return fail("warning", "lifting.attempt-odd-increment");
+    const problem = checkAttemptWeight(
+      this.props.entry,
+      this.props.lift,
+      this.props.attemptOneIndexed,
+      Number(value),
+      this.props.inKg,
+      this.props.sport,
+      this.props.minAttemptIncreaseKg,
+    );
+    if (problem !== null) return fail(problem.level, problem.id);
     return ok;
   };
 

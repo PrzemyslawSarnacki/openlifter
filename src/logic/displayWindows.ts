@@ -25,6 +25,8 @@ export type DisplayWindow =
   | "announce"
   | "live"
   | "referee"
+  | "lifter"
+  | "lifter-cards"
   | "print-results"
   | "certificates"
   | "share-cards";
@@ -34,6 +36,8 @@ const WINDOWS: ReadonlyArray<DisplayWindow> = [
   "announce",
   "live",
   "referee",
+  "lifter",
+  "lifter-cards",
   "print-results",
   "certificates",
   "share-cards",

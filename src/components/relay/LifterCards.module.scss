@@ -1,0 +1,45 @@
+// Lifter QR cards: eight to an A4 page, to cut apart.
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+}
+
+.card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  height: 68mm;
+  padding: 6mm;
+  border: 1px dashed #bbbbbb;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.qr {
+  flex: 0 0 auto;
+  width: 46mm;
+  height: 46mm;
+}
+
+.text {
+  min-width: 0;
+}
+
+.name {
+  font-size: 16pt;
+  font-weight: bold;
+  line-height: 1.2;
+}
+
+.meet,
+.flight {
+  font-size: 10pt;
+  color: #555555;
+}
+
+.help {
+  margin-top: 3mm;
+  font-size: 9pt;
+}

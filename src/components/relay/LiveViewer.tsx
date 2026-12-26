@@ -29,7 +29,8 @@ import AnnounceScreen from "../overlay/AnnounceScreen";
 import ByDivision from "../results/ByDivision";
 import MeetHeader from "../print/MeetHeader";
 import { overwriteStore } from "../../actions/globalActions";
-import { followPath, makeStateFromRelay, readLinkParams } from "../../logic/relay";
+import { makeStateFromRelay, readLinkParams } from "../../logic/relay";
+import { FollowerConnection, startFollower } from "../../logic/relayConnection";
 import { getString } from "../../logic/strings";
 
 import { GlobalState } from "../../types/stateTypes";
@@ -45,8 +46,8 @@ interface DispatchProps {
 type Props = StateProps & DispatchProps;
 
 class LiveViewer extends React.Component<Props, { received: boolean; error: string }> {
-  stopFollowing: (() => void) | null = null;
-  params = readLinkParams(window.location.search);
+  connection: FollowerConnection | null = null;
+  params = readLinkParams(window.location.search, window.location.hash);
 
   constructor(props: Props) {
     super(props);
@@ -54,23 +55,23 @@ class LiveViewer extends React.Component<Props, { received: boolean; error: stri
   }
 
   componentDidMount() {
+    // A different link opened in this tab: start over with its keys.
+    window.addEventListener("hashchange", () => window.location.reload());
     const params = this.params;
     if (params === null) return;
-    this.stopFollowing = followPath(
-      params.databaseUrl,
-      `meets/${params.meetCode}/state`,
-      null,
+    this.connection = startFollower(
+      params,
       (tree) => {
         if (tree === null) return;
         this.props.show(makeStateFromRelay(tree, this.props.state));
         if (!this.state.received || this.state.error !== "") this.setState({ received: true, error: "" });
       },
-      (error) => this.setState({ error }),
+      (status) => status.error !== "" && this.setState({ error: status.error }),
     );
   }
 
   componentWillUnmount() {
-    if (this.stopFollowing) this.stopFollowing();
+    if (this.connection) this.connection.close();
   }
 
   render() {

@@ -26,7 +26,8 @@ import { Dispatch } from "redux";
 
 import { overwriteStore } from "../../actions/globalActions";
 import { getOverlayInfo, OverlayInfo } from "../../logic/overlay";
-import { followPath, makeStateFromRelay, readLinkParams, RelayAuth, relayWrite } from "../../logic/relay";
+import { makeStateFromRelay, readLinkParams } from "../../logic/relay";
+import { FollowerConnection, startFollower } from "../../logic/relayConnection";
 import { getString } from "../../logic/strings";
 
 import { RefereeDecision } from "../../types/dataTypes";
@@ -52,9 +53,8 @@ interface InternalState {
 }
 
 class RefereePad extends React.Component<Props, InternalState> {
-  params = readLinkParams(window.location.search);
-  auth = new RelayAuth(this.params?.apiKey ?? "");
-  stopFollowing: (() => void) | null = null;
+  params = readLinkParams(window.location.search, window.location.hash);
+  connection: FollowerConnection | null = null;
 
   constructor(props: Props) {
     super(props);
@@ -62,24 +62,24 @@ class RefereePad extends React.Component<Props, InternalState> {
   }
 
   componentDidMount() {
+    // A different link opened in this tab: start over with its keys.
+    window.addEventListener("hashchange", () => window.location.reload());
     document.body.style.background = "#0f1115";
     const params = this.params;
     if (params === null) return;
-    this.stopFollowing = followPath(
-      params.databaseUrl,
-      `meets/${params.meetCode}/state`,
-      null,
+    this.connection = startFollower(
+      params,
       (tree) => {
         if (tree === null) return;
         this.props.show(makeStateFromRelay(tree, this.props.state));
         if (!this.state.received) this.setState({ received: true });
       },
-      (error) => error !== "" && this.setState({ error }),
+      (status) => status.error !== "" && this.setState({ error: status.error }),
     );
   }
 
   componentWillUnmount() {
-    if (this.stopFollowing) this.stopFollowing();
+    if (this.connection) this.connection.close();
   }
 
   decide = async (decision: RefereeDecision) => {
@@ -87,13 +87,8 @@ class RefereePad extends React.Component<Props, InternalState> {
     const info = this.props.info;
     if (params === null || params.seat === null || params.refereeKey === "" || info === null) return;
     try {
-      await relayWrite(
-        { databaseUrl: params.databaseUrl },
-        this.auth,
-        "PUT",
-        `meets/${params.meetCode}/refs/${params.refereeKey}/${params.seat}`,
-        { decision, attemptKey: info.attemptKey, at: Date.now() },
-      );
+      if (this.connection === null) return;
+      await this.connection.sendReferee(params.seat, { decision, attemptKey: info.attemptKey, at: Date.now() });
       this.setState({ sent: { attemptKey: info.attemptKey, decision }, error: "" });
     } catch (e) {
       this.setState({ error: String(e instanceof Error ? e.message : e) });

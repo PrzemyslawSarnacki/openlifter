@@ -1,0 +1,167 @@
+// A lifter's phone: readable at arm's length in a busy warm-up room.
+
+.pad {
+  min-height: 100vh;
+  padding: 20px 16px 40px;
+  background: #0f1115;
+  color: #ffffff;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+}
+
+.message {
+  padding: 24px;
+  color: #8b949e;
+  background: #0f1115;
+  min-height: 100vh;
+}
+
+.name {
+  font-size: 26px;
+  font-weight: bold;
+}
+
+.position {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: #f2cc60;
+  color: #111111;
+  font-weight: bold;
+  font-size: 14px;
+  text-transform: uppercase;
+}
+
+.card {
+  margin: 16px 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: #1c2128;
+  font-size: 16px;
+}
+
+.cardTitle {
+  font-size: 18px;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+
+.clock {
+  font-size: 22px;
+  font-weight: bold;
+  color: #c9d1d9;
+  margin-bottom: 8px;
+}
+
+.clockUrgent {
+  color: #ff6b6b;
+}
+
+.weightRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.weight {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px;
+  border: 2px solid #30363d;
+  border-radius: 8px;
+  background: #0f1115;
+  color: #ffffff;
+  font-size: 32px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.unit {
+  font-size: 20px;
+  color: #8b949e;
+}
+
+.nudge {
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 8px;
+  background: #30363d;
+  color: #ffffff;
+  font-size: 28px;
+  touch-action: manipulation;
+}
+
+.declare {
+  width: 100%;
+  margin-top: 12px;
+  padding: 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #2ea043;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: bold;
+  touch-action: manipulation;
+
+  &:disabled {
+    background: #30363d;
+    color: #8b949e;
+  }
+}
+
+.hint {
+  margin-top: 6px;
+  font-size: 14px;
+  color: #8b949e;
+}
+
+.accepted,
+.refused,
+.waiting {
+  margin-top: 10px;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.accepted {
+  color: #3fb950;
+}
+
+.refused {
+  color: #ff6b6b;
+}
+
+.waiting {
+  color: #8b949e;
+}
+
+.attempts {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 4px;
+  font-size: 16px;
+
+  th {
+    font-weight: normal;
+    color: #8b949e;
+    text-align: left;
+  }
+
+  td {
+    padding: 6px 4px;
+    border-radius: 6px;
+    background: #1c2128;
+    text-align: center;
+    font-weight: bold;
+  }
+
+  .good {
+    background: #ffffff;
+    color: #111111;
+  }
+
+  .bad {
+    background: #e5332a;
+  }
+}

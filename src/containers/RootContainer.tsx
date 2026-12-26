@@ -47,6 +47,8 @@ import Certificates from "../components/print/Certificates";
 import ShareCards from "../components/print/ShareCards";
 import LiveViewer from "../components/relay/LiveViewer";
 import RefereePad from "../components/relay/RefereePad";
+import LifterPad from "../components/relay/LifterPad";
+import LifterCards from "../components/relay/LifterCards";
 import { getDisplayWindow } from "../logic/displayWindows";
 
 class RootContainer extends React.Component {
@@ -71,6 +73,10 @@ class RootContainer extends React.Component {
         return <LiveViewer />;
       case "referee":
         return <RefereePad />;
+      case "lifter":
+        return <LifterPad />;
+      case "lifter-cards":
+        return <LifterCards />;
       default:
         break;
     }

@@ -16,34 +16,39 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-// Publishes the meet to the optional live relay while it is switched on, and
-// passes referee decisions from the referees' phones to the Lifting page.
-// Without a relay set up, it does nothing.
+// Publishes the meet to the optional live relay while it is switched on,
+// passes referee decisions from the referees' phones to the Lifting page,
+// and puts in attempts that lifters declare from their phones, when they
+// follow the meet's rules. Without a relay set up, it does nothing.
 
 import React from "react";
 import { connect } from "react-redux";
 import { Dispatch } from "redux";
 
-import { refereeDecision } from "../../actions/liftingActions";
+import { enterAttempt, refereeDecision } from "../../actions/liftingActions";
+import { checkPhoneDeclaration, DeclarationReply, readPhoneDeclaration } from "../../logic/declarations";
 import { getOverlayInfo } from "../../logic/overlay";
 import {
   diffPieces,
-  followPath,
   loadRelayConfig,
   makePublishedPieces,
-  readRelayDecision,
-  RelayAuth,
   RelayConfig,
-  relayWrite,
+  RelayDecision,
+  Seat,
   SEATS,
   subscribeRelayConfig,
 } from "../../logic/relay";
+import { HostConnection, startHost } from "../../logic/relayConnection";
 
-import { RefereeDecision } from "../../types/dataTypes";
+import { Lift, RefereeDecision } from "../../types/dataTypes";
 import { GlobalState } from "../../types/stateTypes";
 
 // How often changes are sent, at most.
 const PUBLISH_EVERY_MS = 1000;
+
+// The public relay sends the whole meet again this often, so a server that
+// lost something, or a stray message, doesn't stay wrong for long.
+const REPUBLISH_ALL_EVERY_MS = 60_000;
 
 export type RelayStatus = { connected: boolean; error: string; lastPublishMs: number | null };
 let status: RelayStatus = { connected: false, error: "", lastPublishMs: null };
@@ -58,24 +63,49 @@ export const subscribeRelayStatus = (l: () => void): (() => void) => {
   return () => statusListeners.delete(l);
 };
 
+// Who declared what from their phone, for the Lifting page to show.
+export type PhoneDeclarationNotice = {
+  entryId: number;
+  lift: Lift;
+  attempt: number;
+  storedKg: number; // What was declared, as stored.
+  ok: boolean;
+  atMs: number;
+};
+let notices: Array<PhoneDeclarationNotice> = [];
+const noticeListeners = new Set<() => void>();
+export const getPhoneNotices = (): Array<PhoneDeclarationNotice> => notices;
+export const subscribePhoneNotices = (l: () => void): (() => void) => {
+  noticeListeners.add(l);
+  return () => noticeListeners.delete(l);
+};
+const addNotice = (notice: PhoneDeclarationNotice) => {
+  notices = [notice, ...notices].slice(0, 5);
+  noticeListeners.forEach((l) => l());
+};
+
 interface StateProps {
   state: GlobalState;
 }
 
 interface DispatchProps {
   decide: (seat: number, decision: RefereeDecision, attemptKey: string) => void;
+  enterAttempt: (entryId: number, lift: Lift, attempt: number, weightKg: number) => void;
 }
 
 type Props = StateProps & DispatchProps;
 
 class RelayPublisher extends React.Component<Props> {
   config: RelayConfig | null = null;
-  auth: RelayAuth | null = null;
+  connection: HostConnection | null = null;
   published = new Map<string, string>();
   timer: number | undefined = undefined;
+  lastFullMs = 0;
   busy = false;
-  stopFollowing: (() => void) | null = null;
-  seenDecisions = new Map<string, number>(); // Seat to the time of its last decision.
+  seenDecisions = new Map<Seat, number>(); // Seat to the time of its last decision.
+  seenDeclarations = new Map<number, number>(); // Lifter to the time of their last declaration.
+  seenKey = ""; // Where seenDeclarations is kept, so a reload doesn't take a declaration twice.
+  replies = new Map<number, DeclarationReply>();
   unsubscribe: (() => void) | null = null;
 
   componentDidMount() {
@@ -95,8 +125,17 @@ class RelayPublisher extends React.Component<Props> {
   stop = () => {
     window.clearInterval(this.timer);
     this.timer = undefined;
-    if (this.stopFollowing) this.stopFollowing();
-    this.stopFollowing = null;
+    const connection = this.connection;
+    this.connection = null;
+    if (connection !== null) {
+      // Sharing was switched off: take the meet off a public server.
+      const config = loadRelayConfig();
+      if (config === null || !config.live) {
+        connection.clear(Array.from(this.published.keys())).finally(() => connection.close());
+      } else {
+        connection.close();
+      }
+    }
     setStatus({ connected: false });
   };
 
@@ -105,64 +144,104 @@ class RelayPublisher extends React.Component<Props> {
     const config = loadRelayConfig();
     this.config = config;
     if (config === null || !config.live) return;
-    if (this.auth === null || this.auth.apiKey !== config.apiKey.trim()) this.auth = new RelayAuth(config.apiKey);
     this.published = new Map();
-    this.claimMeet().then(() => {
-      this.timer = window.setInterval(this.publish, PUBLISH_EVERY_MS);
-      this.publish();
+    this.loadSeen(config);
+    this.connection = startHost(config, {
+      referees: this.props.state.lifting.refereeInput === "relay",
+      lifters: config.lifters,
+      entryIds: () => this.props.state.registration.entries.map((e) => e.id),
+      onReferee: this.handleDecision,
+      onDeclaration: this.handleDeclaration,
+      onStatus: (next) => {
+        // After a reconnection, send everything: the server may have lost it.
+        if (next.connected && !status.connected) this.published = new Map();
+        setStatus(next);
+      },
     });
-
-    if (this.props.state.lifting.refereeInput === "relay") {
-      this.stopFollowing = followPath(
-        config.databaseUrl,
-        `meets/${config.meetCode}/refs/${config.refereeKey}`,
-        this.auth,
-        this.handleDecisions,
-        (error) => error !== "" && setStatus({ error }),
-      );
-    }
-  };
-
-  // With sign-in, the first device to publish a meet becomes its owner.
-  claimMeet = async () => {
-    const config = this.config;
-    if (config === null || this.auth === null || this.auth.apiKey === "") return;
-    try {
-      await this.auth.token();
-      await relayWrite(config, this.auth, "PUT", `meets/${config.meetCode}/owner`, this.auth.uid);
-    } catch (e) {
-      // Already owned, by this device from an earlier session or by another.
-    }
+    this.timer = window.setInterval(this.publish, PUBLISH_EVERY_MS);
+    this.publish();
   };
 
   publish = async () => {
-    const config = this.config;
-    if (config === null || this.auth === null || this.busy) return;
-    const { patch, published } = diffPieces(this.published, makePublishedPieces(this.props.state));
+    const connection = this.connection;
+    if (connection === null || this.busy) return;
+    if (this.config?.kind === "public" && Date.now() - this.lastFullMs > REPUBLISH_ALL_EVERY_MS) {
+      this.published = new Map();
+      this.lastFullMs = Date.now();
+    }
+    const pieces = makePublishedPieces(this.props.state);
+    this.replies.forEach((reply, entryId) => (pieces[`replies/e${entryId}`] = reply));
+    pieces.declarations = this.config?.lifters === true;
+    const { patch, published } = diffPieces(this.published, pieces);
     if (Object.keys(patch).length === 0) return;
     this.busy = true;
     try {
-      await relayWrite(config, this.auth, "PATCH", `meets/${config.meetCode}/state`, patch);
-      this.published = published;
-      setStatus({ connected: true, error: "", lastPublishMs: Date.now() });
-    } catch (e) {
-      setStatus({ connected: false, error: String(e instanceof Error ? e.message : e) });
+      if (await connection.publish(patch)) {
+        this.published = published;
+        setStatus({ lastPublishMs: Date.now() });
+      }
     } finally {
       this.busy = false;
     }
   };
 
-  // New decisions from the referees' phones, for the attempt that is up.
-  handleDecisions = (tree: { [seat: string]: unknown } | null) => {
+  // A decision from a referee's phone, if it is for the attempt that is up.
+  handleDecision = (seat: Seat, decision: RelayDecision) => {
     const info = getOverlayInfo(this.props.state);
-    if (tree === null || info === null) return;
-    SEATS.forEach((seat, index) => {
-      const decision = readRelayDecision(tree[seat]);
-      if (decision === null || decision.attemptKey !== info.attemptKey) return;
-      if (this.seenDecisions.get(seat) === decision.at) return;
-      this.seenDecisions.set(seat, decision.at);
-      this.props.decide(index, decision.decision, decision.attemptKey);
+    if (info === null || decision.attemptKey !== info.attemptKey) return;
+    if (this.seenDecisions.get(seat) === decision.at) return;
+    this.seenDecisions.set(seat, decision.at);
+    this.props.decide(SEATS.indexOf(seat), decision.decision, decision.attemptKey);
+  };
+
+  loadSeen = (config: RelayConfig) => {
+    this.seenKey = `openlifter-relay-seen-${config.kind === "public" ? config.room : config.meetCode}`;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(this.seenKey) ?? "{}");
+      this.seenDeclarations = new Map(Object.entries(saved).map(([id, at]) => [Number(id), Number(at)]));
+    } catch (e) {
+      this.seenDeclarations = new Map();
+    }
+  };
+
+  saveSeen = () => {
+    try {
+      window.localStorage.setItem(this.seenKey, JSON.stringify(Object.fromEntries(this.seenDeclarations)));
+    } catch (e) {
+      // Storage full: declarations are still cleared from the relay.
+    }
+  };
+
+  // A declaration from a lifter's phone: in it goes, if the rules allow.
+  handleDeclaration = (entryId: number, value: unknown) => {
+    const declaration = readPhoneDeclaration(value);
+    // Each declaration counts once, and never one older than the last.
+    if (declaration === null || declaration.at <= (this.seenDeclarations.get(entryId) ?? 0)) return;
+    this.seenDeclarations.set(entryId, declaration.at);
+    this.saveSeen();
+    this.connection?.acknowledge(entryId);
+
+    const state = this.props.state;
+    const now = Date.now();
+    // Old declarations kept by the server are answered, but not put in.
+    if (Math.abs(now - declaration.at) > 10 * 60_000) return;
+    const entry = state.registration.entries[state.registration.lookup[entryId]];
+    if (entry === undefined || entry.id !== entryId) return;
+
+    const result = checkPhoneDeclaration(state, entry, declaration, now);
+    if (result.ok) {
+      this.props.enterAttempt(entryId, declaration.lift, declaration.attempt, result.storedKg);
+    }
+    this.replies.set(entryId, { at: declaration.at, ok: result.ok, reason: result.ok ? "" : result.reason });
+    addNotice({
+      entryId,
+      lift: declaration.lift,
+      attempt: declaration.attempt,
+      storedKg: result.ok ? result.storedKg : 0,
+      ok: result.ok,
+      atMs: now,
     });
+    this.publish();
   };
 
   render() {
@@ -174,6 +253,7 @@ const mapStateToProps = (state: GlobalState): StateProps => ({ state });
 
 const mapDispatchToProps = (dispatch: Dispatch): DispatchProps => ({
   decide: (seat, decision, attemptKey) => dispatch(refereeDecision(seat, decision, attemptKey)),
+  enterAttempt: (entryId, lift, attempt, weightKg) => dispatch(enterAttempt(entryId, lift, attempt, weightKg)),
 });
 
 export default connect(mapStateToProps, mapDispatchToProps)(RelayPublisher);

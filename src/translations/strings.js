@@ -527,7 +527,7 @@ strings = strings.concat([
   { id: "live.referee-keyboard-help", defaultMessage: "Left referee: 1 good, 2 no lift. Center: 4 and 5. Right: 7 and 8. When all three have decided, the lights show for 3 seconds and the majority decision is recorded." },
   { id: "live.referee-help", defaultMessage: "When all three referees have decided, the lights show for 3 seconds and the majority decision is recorded. Undo works as usual." },
   { id: "live.relay", defaultMessage: "Live relay (optional)" },
-  { id: "live.relay-intro", defaultMessage: "Lets spectators follow the meet, OBS run on another computer, and referees use their phones. It needs your own free Firebase Realtime Database. Without it, everything else works offline." },
+  { id: "live.relay-intro", defaultMessage: "Lets spectators follow the meet, OBS run on another computer, referees judge from their phones, and lifters declare their attempts from theirs. Without it, everything else works offline." },
   { id: "live.api-key-placeholder", defaultMessage: "Web API key (optional, for anonymous sign-in)" },
   { id: "live.connected", defaultMessage: "Live: the meet is being shared." },
   { id: "live.go-live", defaultMessage: "Go Live" },
@@ -539,6 +539,61 @@ strings = strings.concat([
   { id: "live.help-3", defaultMessage: "Recommended: under Authentication, enable Anonymous sign-in, and copy the Web API key from Project settings into the second field." },
   { id: "live.help-4", defaultMessage: "Paste these rules into the database's Rules tab and publish them. They let anyone with the meet's link watch, but only this computer change the meet." },
   { id: "live.help-free", defaultMessage: "Firebase's free plan allows 100 viewers at once, which suits most meets." },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "declare.already-lifted", defaultMessage: "That attempt has already been lifted." },
+  { id: "declare.on-platform", defaultMessage: "You're on the platform for that attempt. Ask the table to change it." },
+  { id: "declare.previous-first", defaultMessage: "Wait until your previous attempt has been judged." },
+  { id: "declare.too-late", defaultMessage: "Time to declare has run out. The table set your attempt." },
+  { id: "declare.not-allowed", defaultMessage: "Declarations from phones are switched off for this meet. Declare at the table." },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "lifter.bodyweight-short", defaultMessage: "BW" },
+  { id: "lifter.accepted", defaultMessage: "Accepted. The table has your attempt." },
+  { id: "lifter.no-answer", defaultMessage: "No answer from the table yet. Check your internet, or declare at the table." },
+  { id: "lifter.sending", defaultMessage: "Sending…" },
+  { id: "lifter.all-done", defaultMessage: "All your attempts are done. Well lifted!" },
+  { id: "lifter.time-up", defaultMessage: "Time to declare is up" },
+  { id: "lifter.time-left", defaultMessage: "{time} left to declare" },
+  { id: "lifter.weight", defaultMessage: "Weight" },
+  { id: "lifter.bodyweight-hint", defaultMessage: "Enter 0 for a bodyweight attempt." },
+  { id: "lifter.change", defaultMessage: "Change Attempt" },
+  { id: "lifter.declare", defaultMessage: "Declare Attempt" },
+  { id: "lifter.on-platform", defaultMessage: "On the platform" },
+  { id: "lifter.on-deck", defaultMessage: "On deck" },
+  { id: "lifter.in-the-hole", defaultMessage: "In the hole" },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "lifter-cards.not-ready", defaultMessage: "Start live sharing and switch on declarations from lifters' phones first, in Lifting → Live & Referees." },
+  { id: "lifter-cards.keep-private", defaultMessage: "Give each lifter only their own card: anyone with it can declare their attempts." },
+  { id: "lifter-cards.flight", defaultMessage: "Day {day} · Flight {flight}" },
+  { id: "lifter-cards.help", defaultMessage: "Scan with your phone's camera to see your attempts and declare your next one." },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "live.no-crypto", defaultMessage: "This browser can't make the keys the public relay needs. Use a current browser, on a page opened over https or from this computer." },
+  { id: "live.lifters", defaultMessage: "Lifters' phones" },
+  { id: "live.lifters-check", defaultMessage: "Lifters can declare their attempts from their phones" },
+  { id: "live.lifters-help", defaultMessage: "Each lifter scans their own QR code. A declaration goes in by itself when it follows the meet's rules: no lower than before, the minimum increase, and before the declaration clock runs out. The table can still change any attempt." },
+  { id: "live.print-lifter-cards", defaultMessage: "Print Lifter QR Codes" },
+  { id: "live.public", defaultMessage: "Public relay: no setup" },
+  { id: "live.public-server", defaultMessage: "Through {name}'s free public server" },
+  { id: "live.public-help", defaultMessage: "Free servers run by others, with no guarantee: fine for most meets. Everything is encrypted before it leaves this computer, so the server can't read the meet, and only this computer can change it." },
+  { id: "live.firebase", defaultMessage: "My own Firebase database" },
+  { id: "live.firebase-help", defaultMessage: "More dependable, for big meets: your own free Firebase Realtime Database." },
+  { id: "live.connecting-relay", defaultMessage: "Connecting to the relay…" },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "lifting.phone-declared", defaultMessage: "{name} declared {weight} for {lift} attempt {attempt} from their phone." },
 ]);
 
 /* eslint-enable */

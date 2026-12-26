@@ -16,30 +16,65 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-// The optional live relay: lets people on other devices follow the meet, and
-// lets referees decide from their phones. It is off unless an organizer sets
-// it up with their own Firebase Realtime Database; without it, everything
-// else in OpenLifter works as before, offline.
+// The optional live relay: lets people on other devices follow the meet,
+// referees decide from their phones, and lifters declare their attempts from
+// theirs. It is off unless an organizer switches it on; without it,
+// everything else in OpenLifter works as before, offline.
 //
-// It talks to the database through its plain REST and streaming interface,
-// so no Firebase library is needed. The scoring computer writes the meet to
-//   meets/<meet code>/state      (anyone with the meet code may read it)
-// and reads referee decisions from
-//   meets/<meet code>/refs/<referee key>/<left|center|right>
-// The referee key is only in the referees' links, so viewers, who know the
-// meet code, can't send decisions.
+// It comes in two kinds:
+// - "public": a free public MQTT server passes messages along, with no
+//   setup. Everything is encrypted and the meet is signed; see relayCrypto.
+// - "firebase": the organizer's own Firebase Realtime Database, through its
+//   plain REST and streaming interface, so no Firebase library is needed.
+//   The scoring computer writes the meet to
+//     meets/<meet code>/state      (anyone with the meet code may read it)
+//   and reads referee decisions and lifters' declarations from
+//     meets/<meet code>/refs/<referee key>/<left|center|right>
+//     meets/<meet code>/decl/<lifter key>
+//   The referee and lifter keys are only in their own links, so viewers,
+//   who know the meet code, can't send anything.
 
 import { newDefaultEntry } from "./entry";
+import { PUBLIC_SERVERS } from "./mqtt";
+import { SigningKeys } from "./relayCrypto";
 
 import { Entry, RefereeDecision } from "../types/dataTypes";
 import { GlobalState, LiftingState, MeetState } from "../types/stateTypes";
 
+export type RelayKind = "public" | "firebase";
+
 export type RelayConfig = {
+  kind: RelayKind;
+  live: boolean; // Whether this computer is publishing the meet.
+  lifters: boolean; // Whether lifters may declare attempts from their phones.
+  refereeKey: string; // Firebase: part of the referees' path. Public: their secret.
+  lifterSecret: string; // Each lifter's own key is made from this.
+
+  // Firebase only.
   databaseUrl: string; // Like https://my-meet-default-rtdb.europe-west1.firebasedatabase.app
   apiKey: string; // Optional: the web API key, to sign in anonymously.
   meetCode: string;
-  refereeKey: string;
-  live: boolean; // Whether this computer is publishing the meet.
+
+  // Public relay only.
+  server: string; // One of PUBLIC_SERVERS, or a local server for testing.
+  room: string; // Names the meet's topics on the server.
+  viewKey: string; // Decrypts the meet.
+  signing: SigningKeys | null; // Signs the meet.
+};
+
+export const DEFAULT_RELAY_CONFIG: RelayConfig = {
+  kind: "public",
+  live: false,
+  lifters: false,
+  refereeKey: "",
+  lifterSecret: "",
+  databaseUrl: "",
+  apiKey: "",
+  meetCode: "",
+  server: PUBLIC_SERVERS[0].url,
+  room: "",
+  viewKey: "",
+  signing: null,
 };
 
 export const SEATS = ["left", "center", "right"] as const;
@@ -50,8 +85,10 @@ const CONFIG_KEY = "openlifter-relay";
 export const loadRelayConfig = (): RelayConfig | null => {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(CONFIG_KEY) ?? "null");
-    if (parsed === null || typeof parsed.databaseUrl !== "string") return null;
-    return parsed as RelayConfig;
+    if (parsed === null || typeof parsed !== "object") return null;
+    // Settings saved before the public relay existed are all for Firebase.
+    const kind: RelayKind = parsed.kind === "public" || parsed.kind === "firebase" ? parsed.kind : "firebase";
+    return { ...DEFAULT_RELAY_CONFIG, ...parsed, kind } as RelayConfig;
   } catch (e) {
     return null;
   }
@@ -363,6 +400,12 @@ export const RECOMMENDED_RULES = `{
             ".read": "auth != null",
             ".write": "auth != null"
           }
+        },
+        "decl": {
+          ".read": "auth != null && root.child('meets').child($meet).child('owner').val() === auth.uid",
+          "$key": {
+            ".write": "auth != null"
+          }
         }
       }
     }
@@ -378,39 +421,109 @@ const appBaseUrl = (): string => {
   return window.location.origin + (base.endsWith("/") ? base : base + "/");
 };
 
+// The server, as written in a link: its place in PUBLIC_SERVERS, or a local
+// address for testing.
+const serverInLink = (server: string): string => {
+  const index = PUBLIC_SERVERS.findIndex((s) => s.url === server);
+  return index !== -1 ? String(index) : encodeURIComponent(server);
+};
+
+const readServer = (text: string): string | null => {
+  if (/^[0-9]+$/.test(text)) return PUBLIC_SERVERS[Number(text)]?.url ?? null;
+  try {
+    const url = new URL(text);
+    const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    return isLocal && (url.protocol === "ws:" || url.protocol === "wss:") ? text : null;
+  } catch (e) {
+    return null;
+  }
+};
+
+// What every link needs to follow the meet. It all goes after "#", so the
+// keys never reach a web server's logs.
+const followParams = (config: RelayConfig): string =>
+  config.kind === "public"
+    ? `via=public&s=${serverInLink(config.server)}&r=${config.room}&v=${config.viewKey}` +
+      `&p=${config.signing?.publicKey ?? ""}`
+    : `db=${encodeURIComponent(config.databaseUrl)}&meet=${config.meetCode}` +
+      (config.apiKey.trim() !== "" ? `&k=${encodeURIComponent(config.apiKey.trim())}` : "");
+
 // A link for viewers: the stream overlay, the warm-up screen or the results.
 export const makeViewerLink = (config: RelayConfig, view: LiveView): string =>
-  `${appBaseUrl()}?live&db=${encodeURIComponent(config.databaseUrl)}&meet=${config.meetCode}&view=${view}`;
+  `${appBaseUrl()}?live#${followParams(config)}&view=${view}`;
 
 // A referee's link. It carries the referee key, so share it only with them.
 export const makeRefereeLink = (config: RelayConfig, seat: Seat): string =>
-  `${appBaseUrl()}?referee&db=${encodeURIComponent(config.databaseUrl)}&meet=${config.meetCode}` +
-  `&key=${config.refereeKey}&seat=${seat}` +
-  (config.apiKey.trim() !== "" ? `&k=${encodeURIComponent(config.apiKey.trim())}` : "");
+  `${appBaseUrl()}?referee#${followParams(config)}&key=${config.refereeKey}&seat=${seat}`;
+
+// A lifter's link, with their own key from deriveLifterSecret().
+export const makeLifterLink = (config: RelayConfig, entryId: number, lifterKey: string): string =>
+  `${appBaseUrl()}?lifter#${followParams(config)}&e=${entryId}&l=${lifterKey}`;
 
 export type LinkParams = {
+  kind: RelayKind;
   databaseUrl: string;
   meetCode: string;
+  apiKey: string;
+  server: string;
+  room: string;
+  viewKey: string;
+  publicKey: string;
   refereeKey: string;
   seat: Seat | null;
-  apiKey: string;
   view: LiveView;
+  entryId: number | null;
+  lifterKey: string;
 };
 
-// Reads a viewer's or referee's link. Returns null if it isn't usable.
-export const readLinkParams = (search: string): LinkParams | null => {
-  const params = new URLSearchParams(search);
-  const databaseUrl = normalizeDatabaseUrl(params.get("db") ?? "");
-  const meetCode = params.get("meet") ?? "";
+const KEY = /^[A-Za-z0-9_-]{6,43}$/;
+
+// Reads a viewer's, referee's or lifter's link: what follows "?" and "#".
+// Returns null if it isn't usable.
+export const readLinkParams = (search: string, hash = ""): LinkParams | null => {
+  const params = new URLSearchParams(search.replace(/^\?/, "") + "&" + hash.replace(/^#/, ""));
+  const get = (name: string): string => params.get(name) ?? "";
+  const seat = get("seat");
+  const view = get("view");
+  const entryId = get("e");
+  const common = {
+    refereeKey: KEY.test(get("key")) ? get("key") : "",
+    seat: SEATS.find((s) => s === seat) ?? null,
+    view: (view === "announce" || view === "results" ? view : "overlay") as LiveView,
+    entryId: /^[0-9]{1,9}$/.test(entryId) ? Number(entryId) : null,
+    lifterKey: KEY.test(get("l")) ? get("l") : "",
+  };
+
+  if (get("via") === "public") {
+    const server = readServer(get("s"));
+    const room = get("r");
+    if (server === null || !/^[a-z0-9]{8,40}$/.test(room)) return null;
+    if (!/^[A-Za-z0-9_-]{22}$/.test(get("v")) || !/^[A-Za-z0-9_-]{80,100}$/.test(get("p"))) return null;
+    return {
+      ...common,
+      kind: "public",
+      databaseUrl: "",
+      meetCode: "",
+      apiKey: "",
+      server,
+      room,
+      viewKey: get("v"),
+      publicKey: get("p"),
+    };
+  }
+
+  const databaseUrl = normalizeDatabaseUrl(get("db"));
+  const meetCode = get("meet");
   if (databaseUrl === null || !/^[a-z0-9]{6,40}$/.test(meetCode)) return null;
-  const seat = params.get("seat");
-  const view = params.get("view");
   return {
+    ...common,
+    kind: "firebase",
     databaseUrl,
     meetCode,
-    refereeKey: /^[a-z0-9]{6,40}$/.test(params.get("key") ?? "") ? (params.get("key") as string) : "",
-    seat: SEATS.find((s) => s === seat) ?? null,
-    apiKey: params.get("k") ?? "",
-    view: view === "announce" || view === "results" ? view : "overlay",
+    apiKey: get("k"),
+    server: "",
+    room: "",
+    viewKey: "",
+    publicKey: "",
   };
 };
