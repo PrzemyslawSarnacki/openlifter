@@ -28,6 +28,7 @@
 import {
   EnterAttemptAction,
   MarkLiftAction,
+  DeclineAttemptAction,
   UndoLiftAction,
   RefereeDecisionAction,
   SetLiftingGroupAction,
@@ -77,6 +78,7 @@ const UNDO_DEPTH = 20;
 type Action =
   | EnterAttemptAction
   | MarkLiftAction
+  | DeclineAttemptAction
   | UndoLiftAction
   | RefereeDecisionAction
   | SetLiftingGroupAction
@@ -101,6 +103,23 @@ export default function liftingReducer(state: LiftingState = initialState, actio
           ...(state.judgmentHistory ?? []),
           { entryId: action.entryId, lift: action.lift, attemptOneIndexed: action.attemptOneIndexed },
         ].slice(-UNDO_DEPTH),
+      };
+
+    case "DECLINE_ATTEMPT":
+      // Nothing left to declare for that attempt; lifting goes on as usual.
+      return {
+        ...state,
+        overrideAttempt: null,
+        overrideEntryId: null,
+        refereeLights: null,
+        declarationClocks: (state.declarationClocks ?? []).filter(
+          (c) =>
+            !(
+              c.entryId === action.entryId &&
+              c.lift === action.lift &&
+              c.attemptOneIndexed === action.attemptOneIndexed
+            ),
+        ),
       };
 
     case "UNDO_LIFT": {

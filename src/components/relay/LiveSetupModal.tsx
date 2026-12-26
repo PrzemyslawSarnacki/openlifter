@@ -52,6 +52,7 @@ import { getString } from "../../logic/strings";
 
 import { Language, RefereeInput } from "../../types/dataTypes";
 import { GlobalState } from "../../types/stateTypes";
+import LifterLinks from "./LifterLinks";
 
 interface OwnProps {
   show: boolean;
@@ -255,6 +256,7 @@ class LiveSetupModal extends React.Component<Props, InternalState> {
             {getString("live.print-lifter-cards", language)}
           </Button>
         )}
+        {config.lifters && <LifterLinks config={config} />}
       </>
     );
   }

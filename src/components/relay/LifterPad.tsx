@@ -46,6 +46,7 @@ import { Entry, TranslationId } from "../../types/dataTypes";
 import { GlobalState } from "../../types/stateTypes";
 
 import styles from "./LifterPad.module.scss";
+import { isAttemptDeclined } from "../../logic/declines";
 
 interface StateProps {
   state: GlobalState;
@@ -77,6 +78,9 @@ interface InternalState {
   error: string;
   nowMs: number;
   typing: boolean; // Typing an exact weight instead of using the buttons.
+  editing: string; // The attempt whose declared weight is being changed.
+  confirmDecline: string; // The attempt whose Decline asks to be tapped again.
+  sentDecline: boolean; // The last thing sent declines an attempt.
 }
 
 // How long to wait for the table before saying so.
@@ -101,6 +105,9 @@ class LifterPad extends React.Component<Props, InternalState> {
       error: "",
       nowMs: Date.now(),
       typing: false,
+      editing: "",
+      confirmDecline: "",
+      sentDecline: false,
     };
   }
 
@@ -135,8 +142,10 @@ class LifterPad extends React.Component<Props, InternalState> {
     const { reply, sentAt } = this.state;
     const accepted = reply !== null && reply.ok && reply.at === sentAt;
     const wasAccepted = prev.reply !== null && prev.reply.ok && prev.reply.at === prev.sentAt;
-    if (this.props.onDone && accepted && !wasAccepted) {
-      this.doneTimer = window.setTimeout(() => this.props.onDone?.(), KIOSK_DONE_MS);
+    if (accepted && !wasAccepted) {
+      // Back to showing what the table has, now the new weight.
+      this.setState({ editing: "", typedFor: "", typing: false });
+      if (this.props.onDone) this.doneTimer = window.setTimeout(() => this.props.onDone?.(), KIOSK_DONE_MS);
     }
   }
 
@@ -178,13 +187,54 @@ class LifterPad extends React.Component<Props, InternalState> {
     const typed = Number(text);
     if (this.connection === null || text === "" || isNaN(typed)) return;
     const declaration: PhoneDeclaration = { lift, attempt, typed, at: Date.now() };
-    this.setState({ sentAt: declaration.at, error: "" });
+    this.setState({ sentAt: declaration.at, error: "", sentDecline: false });
     try {
       await this.connection.sendDeclaration(declaration);
     } catch (e) {
       this.setState({ sentAt: null, error: String(e instanceof Error ? e.message : e) });
     }
   };
+
+  // Passes the attempt: the first tap asks, the second one sends.
+  decline = async (next: NextDeclaration) => {
+    const key = `${next.lift}-${next.attempt}`;
+    if (this.state.confirmDecline !== key) {
+      this.setState({ confirmDecline: key });
+      return;
+    }
+    if (this.connection === null) return;
+    const declaration: PhoneDeclaration = {
+      lift: next.lift,
+      attempt: next.attempt,
+      typed: 0,
+      at: Date.now(),
+      decline: true,
+    };
+    this.setState({ sentAt: declaration.at, error: "", sentDecline: true, confirmDecline: "", editing: "" });
+    try {
+      await this.connection.sendDeclaration(declaration);
+    } catch (e) {
+      this.setState({ sentAt: null, error: String(e instanceof Error ? e.message : e) });
+    }
+  };
+
+  renderDecline(next: NextDeclaration) {
+    const language = this.props.state.language;
+    const asking = this.state.confirmDecline === `${next.lift}-${next.attempt}`;
+    return (
+      <button
+        type="button"
+        className={`${styles.secondary} ${styles.declineButton}`}
+        onClick={() => this.decline(next)}
+      >
+        {asking
+          ? getString("lifter.decline-confirm", language)
+              .replace("{lift}", localizeLift(next.lift, language))
+              .replace("{attempt}", String(next.attempt))
+          : getString("lifter.decline-button", language)}
+      </button>
+    );
+  }
 
   renderAnswer() {
     const language = this.props.state.language;
@@ -195,7 +245,9 @@ class LifterPad extends React.Component<Props, InternalState> {
     }
     if (reply !== null && reply.at === sentAt) {
       return reply.ok ? (
-        <div className={styles.accepted}>{getString("lifter.accepted", language)}</div>
+        <div className={styles.accepted}>
+          {getString(this.state.sentDecline ? "lifter.declined-ok" : "lifter.accepted", language)}
+        </div>
       ) : (
         <div className={styles.refused}>
           {getString((reply.reason || "declare.not-allowed") as TranslationId, language)}
@@ -219,22 +271,15 @@ class LifterPad extends React.Component<Props, InternalState> {
     }
 
     const key = `${next.lift}-${next.attempt}`;
-    const typed = this.shownText(next);
-    const setTyped = (text: string) => this.setState({ typed: text, typedFor: key });
-    const shownValue = string2number(typed.replace(",", "."));
-    const nudge = (by: number) =>
-      setTyped(displayWeight(Math.max(0, (isNaN(shownValue) ? next.suggested : shownValue) + by), language));
     const clockUp = next.secondsLeft !== null && next.secondsLeft <= 0;
     const locked = next.onPlatform || clockUp;
-    const quick = getQuickAttempts(state.meet, entry, next.lift, next.attempt);
     const belt = isBeltLift(next.lift);
     const weightText = (value: number): string =>
       belt && value === 0
         ? getString("lifter.bodyweight-short", language)
         : (belt ? "+" : "") + displayWeight(value, language) + " " + this.unit();
-
-    return (
-      <div className={styles.card}>
+    const title = (
+      <>
         <div className={styles.cardTitle}>
           {getString("overlay.lift-attempt", language)
             .replace("{lift}", localizeLift(next.lift, language))
@@ -247,6 +292,50 @@ class LifterPad extends React.Component<Props, InternalState> {
               : getString("lifter.time-left", language).replace("{time}", formatClock(next.secondsLeft))}
           </div>
         )}
+      </>
+    );
+
+    // The table has a weight: show it, rather than a button that would only
+    // send the same weight again.
+    if (next.declared && this.state.editing !== key) {
+      return (
+        <div className={styles.card}>
+          {title}
+          <div className={styles.declaredBox}>
+            <div className={styles.declaredLabel}>{getString("lifter.declared-label", language)}</div>
+            <div className={styles.declaredWeight}>✓ {weightText(next.suggested)}</div>
+            <div className={styles.declaredNote}>
+              {getString(locked ? "lifter.declared-locked" : "lifter.declared-note", language)}
+            </div>
+          </div>
+          {!locked && (
+            <button
+              type="button"
+              className={styles.secondary}
+              onClick={() => this.setState({ editing: key, typedFor: "", typing: false, sentAt: null })}
+            >
+              {getString("lifter.change-button", language)}
+            </button>
+          )}
+          {!next.onPlatform && this.renderDecline(next)}
+          {next.onPlatform && <div className={styles.hint}>{getString("declare.on-platform", language)}</div>}
+          {this.renderAnswer()}
+        </div>
+      );
+    }
+
+    const typed = this.shownText(next);
+    const setTyped = (text: string) => this.setState({ typed: text, typedFor: key });
+    const shownValue = string2number(typed.replace(",", "."));
+    const nudge = (by: number) =>
+      setTyped(displayWeight(Math.max(0, (isNaN(shownValue) ? next.suggested : shownValue) + by), language));
+    const quick = getQuickAttempts(state.meet, entry, next.lift, next.attempt);
+    // Changing to the weight the table already has would change nothing.
+    const unchanged = next.declared && !isNaN(shownValue) && Math.abs(shownValue - next.suggested) < 1e-6;
+
+    return (
+      <div className={styles.card}>
+        {title}
 
         {quick.length > 0 && (
           <div className={styles.quick}>
@@ -313,7 +402,7 @@ class LifterPad extends React.Component<Props, InternalState> {
         <button
           type="button"
           className={styles.declare}
-          disabled={locked || isNaN(shownValue) || typed.trim() === ""}
+          disabled={locked || unchanged || isNaN(shownValue) || typed.trim() === ""}
           onClick={() => this.declare(next)}
         >
           {getString(next.declared ? "lifter.change-weight" : "lifter.declare-weight", language).replace(
@@ -321,6 +410,16 @@ class LifterPad extends React.Component<Props, InternalState> {
             isNaN(shownValue) ? "" : weightText(shownValue),
           )}
         </button>
+        {next.declared && (
+          <button
+            type="button"
+            className={styles.secondary}
+            onClick={() => this.setState({ editing: "", typedFor: "", typing: false })}
+          >
+            {getString("lifter.keep-weight", language).replace("{weight}", weightText(next.suggested))}
+          </button>
+        )}
+        {!next.onPlatform && !next.declared && this.renderDecline(next)}
         {next.onPlatform && <div className={styles.hint}>{getString("declare.on-platform", language)}</div>}
         {this.renderAnswer()}
       </div>
@@ -373,6 +472,13 @@ class LifterPad extends React.Component<Props, InternalState> {
                 <th>{localizeLift(lift, language)}</th>
                 {[0, 1, 2].map((i) => {
                   const status = entry[liftToStatusFieldName(lift)][i];
+                  if (status === 0 && isAttemptDeclined(entry, lift, i + 1)) {
+                    return (
+                      <td key={i} className={styles.declinedCell}>
+                        {getString("lifting.declined", language)}
+                      </td>
+                    );
+                  }
                   return (
                     <td key={i} className={status === 1 ? styles.good : status === -1 ? styles.bad : ""}>
                       {this.weightText(entry[liftToAttemptFieldName(lift)][i])}

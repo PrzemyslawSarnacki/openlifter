@@ -52,6 +52,7 @@ import { GlobalState, MeetState, LiftingState, RegistrationState } from "../../t
 import styles from "./LiftingTable.module.scss";
 import { checkExhausted } from "../../types/utils";
 import { getString, localizeLift, localizeLiftShort } from "../../logic/strings";
+import { isAttemptDeclined } from "../../logic/declines";
 
 interface OwnProps {
   attemptOneIndexed: number;
@@ -202,6 +203,30 @@ class LiftingTable extends React.Component<Props> {
       return (
         <td key={columnType} className={styles.attemptInputCell}>
           <AttemptInput id={id} entry={entry} lift={lift} attemptOneIndexed={attemptOneIndexed} />
+        </td>
+      );
+    }
+
+    // A declined attempt: an input for the current lift, so typing a weight
+    // can undo it, and plain text elsewhere.
+    if (status === 0 && isAttemptDeclined(entry, lift, attemptOneIndexed)) {
+      const declined = getString("lifting.declined", this.props.language);
+      if (lift !== this.props.lifting.lift) {
+        return (
+          <td key={columnType} className={styles.declined}>
+            {declined}
+          </td>
+        );
+      }
+      return (
+        <td key={columnType} className={`${styles.attemptInputCell} ${styles.declined}`}>
+          <AttemptInput
+            id={id}
+            entry={entry}
+            lift={lift}
+            attemptOneIndexed={attemptOneIndexed}
+            placeholder={declined}
+          />
         </td>
       );
     }

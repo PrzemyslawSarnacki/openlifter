@@ -34,11 +34,15 @@ interface Props {
 }
 
 const RefereeLightsView: React.FC<Props> = ({ lights, attemptKey, size }) => {
-  if (lights === null || attemptKey === null || lights.attemptKey !== attemptKey) return null;
-  const { complete } = getVerdict(lights, attemptKey);
+  if (attemptKey === null) return null;
+  // Before anyone decides, the large lights wait in grey, showing they are on.
+  const current = lights !== null && lights.attemptKey === attemptKey ? lights : null;
+  if (current === null && size !== "large") return null;
+  const decisions = current?.decisions ?? [null, null, null];
+  const { complete } = getVerdict(current, attemptKey);
   return (
     <div className={`${styles.lights} ${size === "large" ? styles.large : styles.small}`}>
-      {lights.decisions.map((d, i) => {
+      {decisions.map((d, i) => {
         let state = styles.waiting;
         if (d !== null) state = complete ? (d === "good" ? styles.good : styles.bad) : styles.decided;
         return <span key={i} className={`${styles.light} ${state}`} />;

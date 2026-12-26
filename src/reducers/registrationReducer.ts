@@ -22,11 +22,13 @@ import {
   OverwriteStoreAction,
   EnterAttemptAction,
   MarkLiftAction,
+  DeclineAttemptAction,
   UndoLiftAction,
 } from "../types/actionTypes";
 import { Entry, Lift, FieldKg } from "../types/dataTypes";
 import { RegistrationState } from "../types/stateTypes";
 import { checkExhausted } from "../types/utils";
+import { withDeclined, withoutDeclined } from "../logic/declines";
 
 const initialState: RegistrationState = {
   // The next unique ID to assign.
@@ -54,7 +56,13 @@ const initialState: RegistrationState = {
   lookup: {},
 };
 
-type Action = RegistrationAction | EnterAttemptAction | MarkLiftAction | UndoLiftAction | OverwriteStoreAction;
+type Action =
+  | RegistrationAction
+  | EnterAttemptAction
+  | DeclineAttemptAction
+  | MarkLiftAction
+  | UndoLiftAction
+  | OverwriteStoreAction;
 
 type NumberLookup = {
   [id: number]: number;
@@ -155,6 +163,14 @@ export default function registrationReducer(
       };
     }
 
+    case "DECLINE_ATTEMPT": {
+      const index = state.entries.findIndex((obj) => obj.id === action.entryId);
+      if (index === -1) return state;
+      const newEntries: Array<Entry> = state.entries.slice();
+      newEntries[index] = withDeclined(newEntries[index], action.lift, action.attemptOneIndexed);
+      return { ...state, entries: newEntries };
+    }
+
     case "ENTER_ATTEMPT": {
       // Action parameters, with expected types.
       const entryId = Number(action.entryId);
@@ -179,7 +195,9 @@ export default function registrationReducer(
 
       // Make a new entry from the old entry, with the attempts field overwritten.
       // The old entry must stay unchanged, so that views showing it update.
-      newEntries[index] = Object.assign({}, oldEntry, newfields);
+      // A weight for a declined attempt means the lifter takes it after all.
+      const updated: Entry = Object.assign({}, oldEntry, newfields);
+      newEntries[index] = weightKg !== 0 ? withoutDeclined(updated, lift, attemptOneIndexed) : updated;
 
       return {
         ...state,

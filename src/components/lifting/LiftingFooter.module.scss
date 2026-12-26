@@ -67,6 +67,25 @@ button.goodLift:hover {
   background-color: #31d800;
 }
 
+button.decline {
+  height: 100%;
+  padding: 10px 14px;
+  margin-left: 8px;
+
+  font-size: 16px;
+  line-height: 1.3333333;
+
+  color: #212529;
+  background-color: #ffc107;
+  border-width: 0px;
+}
+button.decline:hover {
+  background-color: #e0a800;
+}
+button.decline:disabled {
+  opacity: 0.5;
+}
+
 button.noLift {
   width: $button-width;
   height: 100%;

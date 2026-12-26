@@ -30,6 +30,7 @@ import { kg2lbs, lbs2kg } from "./units";
 
 import { DeclarationClock, Entry, Lift, TranslationId } from "../types/dataTypes";
 import { GlobalState } from "../types/stateTypes";
+import { getLastTakenAttempt, isAttemptDeclined, isAttemptFinished } from "./declines";
 
 // What a phone sends.
 export type PhoneDeclaration = {
@@ -37,6 +38,7 @@ export type PhoneDeclaration = {
   attempt: number; // One-indexed.
   typed: number; // In the meet's unit. 0 is a bodyweight attempt on lifts that allow one.
   at: number; // When it was sent, as from Date.now().
+  decline?: boolean; // The lifter passes this attempt instead; typed is then ignored.
 };
 
 export const readPhoneDeclaration = (x: unknown): PhoneDeclaration | null => {
@@ -45,7 +47,8 @@ export const readPhoneDeclaration = (x: unknown): PhoneDeclaration | null => {
   const lifts: Array<unknown> = ["S", "B", "D", "M", "P", "I"];
   if (!lifts.includes(d.lift) || typeof d.attempt !== "number" || typeof d.typed !== "number") return null;
   if (!Number.isInteger(d.attempt) || !isFinite(d.typed) || typeof d.at !== "number") return null;
-  return { lift: d.lift as Lift, attempt: d.attempt, typed: d.typed, at: d.at };
+  const declaration: PhoneDeclaration = { lift: d.lift as Lift, attempt: d.attempt, typed: d.typed, at: d.at };
+  return d.decline === true ? { ...declaration, decline: true } : declaration;
 };
 
 // What the scoring computer answers, published with the meet.
@@ -85,7 +88,9 @@ const isOnPlatform = (state: GlobalState, entryId: number, lift: Lift, attempt: 
 
 // A weight between the usual steps ("chipped", like 31.5 kg when plates go
 // up by 1.25) waits for the table's approval instead of going in by itself.
-export type Acceptance = { ok: true; storedKg: number; needsApproval: boolean } | { ok: false; reason: TranslationId };
+export type Acceptance =
+  | { ok: true; storedKg: number; needsApproval: boolean; decline?: boolean }
+  | { ok: false; reason: TranslationId };
 
 export const checkPhoneDeclaration = (
   state: GlobalState,
@@ -101,8 +106,12 @@ export const checkPhoneDeclaration = (
   }
   const statuses = entry[liftToStatusFieldName(d.lift)];
   if (statuses[d.attempt - 1] !== 0) return fail("declare.already-lifted");
-  if (d.attempt > 1 && statuses[d.attempt - 2] === 0) return fail("declare.previous-first");
+  if (d.attempt > 1 && !isAttemptFinished(entry, d.lift, d.attempt - 1)) return fail("declare.previous-first");
   if (isOnPlatform(state, entry.id, d.lift, d.attempt)) return fail("declare.on-platform");
+
+  // Passing needs no weight and no time left: a lifter may always pass,
+  // until called to the platform.
+  if (d.decline) return { ok: true, storedKg: 0, needsApproval: false, decline: true };
 
   const secondsLeft = getClockSecondsLeft(state, entry, d.lift, d.attempt, nowMs);
   if (!ignoreClock && secondsLeft !== null && secondsLeft <= 0) return fail("declare.too-late");
@@ -135,16 +144,18 @@ export const getNextDeclaration = (state: GlobalState, entry: Entry, nowMs: numb
   for (const lift of getLifterLifts(state, entry)) {
     const weights = entry[liftToAttemptFieldName(lift)];
     const statuses = entry[liftToStatusFieldName(lift)];
-    const index = [0, 1, 2].find((i) => statuses[i] === 0);
+    // Declined attempts are done with, like judged ones.
+    const index = [0, 1, 2].find((i) => statuses[i] === 0 && !isAttemptDeclined(entry, lift, i + 1));
     if (index === undefined) continue;
 
     const attempt = index + 1;
     const declared = isAttemptDeclared(weights[index]);
     let suggestedKg = attemptKg(weights[index]);
-    if (!declared && index > 0) {
-      const previousKg = attemptKg(weights[index - 1]);
+    const last = getLastTakenAttempt(entry, lift, attempt);
+    if (!declared && last !== null) {
+      const previousKg = attemptKg(last.storedKg);
       const increaseKg = state.meet.declarationIncreaseKg ?? 2.5;
-      suggestedKg = statuses[index - 1] === 1 ? previousKg + increaseKg : previousKg;
+      suggestedKg = last.status === 1 ? previousKg + increaseKg : previousKg;
     }
     return {
       lift,

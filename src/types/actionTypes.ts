@@ -196,6 +196,14 @@ export interface MarkLiftAction {
   readonly atMs?: number; // When it was judged, for the declaration clock.
 }
 
+// The lifter declines (passes) an attempt they haven't taken.
+export interface DeclineAttemptAction {
+  readonly type: "DECLINE_ATTEMPT";
+  readonly entryId: number;
+  readonly lift: Lift;
+  readonly attemptOneIndexed: number;
+}
+
 // Takes back the latest Good Lift or No Lift.
 export interface UndoLiftAction {
   readonly type: "UNDO_LIFT";

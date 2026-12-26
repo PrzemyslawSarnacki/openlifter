@@ -32,7 +32,14 @@ import { globalFocusAttemptInputId } from "./LiftingTable";
 import { getString, localizeFlight, localizeLift } from "../../logic/strings";
 import { displayNumber } from "../../logic/units";
 
-import { markLift, overrideAttempt, overrideEntryId, setLiftingGroup, undoLift } from "../../actions/liftingActions";
+import {
+  declineAttempt,
+  markLift,
+  overrideAttempt,
+  overrideEntryId,
+  setLiftingGroup,
+  undoLift,
+} from "../../actions/liftingActions";
 
 import { Entry, Flight, Judgment, Language, Lift, Sport } from "../../types/dataTypes";
 import { getLiftsForSport, getMeetLifts } from "../../logic/sport";
@@ -71,13 +78,46 @@ interface DispatchProps {
   overrideAttempt: (attempt: number) => void;
   overrideEntryId: (entryId: number) => void;
   markLift: (entryId: number, lift: Lift, attempt: number, success: boolean) => void;
+  declineAttempt: (entryId: number, lift: Lift, attempt: number) => void;
   undoLift: (judgment: Judgment) => void;
 }
 
 type Props = OwnProps & StateProps & DispatchProps;
 
-class LiftingFooter extends React.Component<Props, { showLiveSetup: boolean }> {
-  state = { showLiveSetup: false };
+// How long Decline waits for its confirming second click.
+const DECLINE_CONFIRM_MS = 6000;
+
+class LiftingFooter extends React.Component<Props, { showLiveSetup: boolean; confirmDecline: string | null }> {
+  state = { showLiveSetup: false, confirmDecline: null as string | null };
+  declineTimer: number | undefined;
+
+  componentWillUnmount() {
+    window.clearTimeout(this.declineTimer);
+  }
+
+  // The lifter on the platform declines this attempt. The first click asks,
+  // the second one (on the same lifter and attempt) declines.
+  handleDecline = () => {
+    if (this.props.currentEntryId === null) return;
+    const entryId = Number(this.props.currentEntryId);
+    const lift = this.props.lifting.lift;
+    const attempt = this.props.attemptOneIndexed;
+    const key = `${entryId}-${lift}-${attempt}`;
+    window.clearTimeout(this.declineTimer);
+    if (this.state.confirmDecline !== key) {
+      this.setState({ confirmDecline: key });
+      this.declineTimer = window.setTimeout(() => this.setState({ confirmDecline: null }), DECLINE_CONFIRM_MS);
+      return;
+    }
+    this.setState({ confirmDecline: null });
+    this.props.declineAttempt(entryId, lift, attempt);
+    this.setFocusAttemptInputTimeout();
+  };
+
+  currentName = (): string => {
+    const entry = this.props.orderedEntries.find((e) => e.id === this.props.currentEntryId);
+    return entry === undefined ? "" : entry.name;
+  };
 
   getLiftOptionLabel = (lift: Lift): string => {
     const language = this.props.language;
@@ -474,6 +514,24 @@ class LiftingFooter extends React.Component<Props, { showLiveSetup: boolean }> {
           </ButtonGroup>
           <button
             type="button"
+            onClick={this.handleDecline}
+            disabled={this.props.currentEntryId === null}
+            className={styles.decline}
+            title={getString("lifting.decline-tooltip", this.props.language)
+              .replace("{lifter}", this.currentName())
+              .replace("{lift}", localizeLift(this.props.lifting.lift, this.props.language))
+              .replace("{attempt}", String(this.props.attemptOneIndexed))}
+          >
+            {getString(
+              this.state.confirmDecline ===
+                `${this.props.currentEntryId}-${this.props.lifting.lift}-${this.props.attemptOneIndexed}`
+                ? "lifting.button-decline-confirm"
+                : "lifting.button-decline",
+              this.props.language,
+            )}
+          </button>
+          <button
+            type="button"
             onMouseEnter={this.handleOnMouseEnter}
             onMouseDown={this.handleNoLift}
             className={styles.noLift}
@@ -521,6 +579,7 @@ const mapDispatchToProps = (dispatch: Dispatch) => {
     overrideEntryId: (entryId: number) => dispatch(overrideEntryId(entryId)),
     markLift: (entryId: number, lift: Lift, attempt: number, success: boolean) =>
       dispatch(markLift(entryId, lift, attempt, success)),
+    declineAttempt: (entryId: number, lift: Lift, attempt: number) => dispatch(declineAttempt(entryId, lift, attempt)),
     undoLift: (j: Judgment) => dispatch(undoLift(j.entryId, j.lift, j.attemptOneIndexed)),
   };
 };

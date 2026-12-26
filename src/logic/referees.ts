@@ -49,4 +49,9 @@ export const KEYBOARD_DECISIONS: { [key: string]: [number, RefereeDecision] } = 
 };
 
 // How long the lights show before the decision is recorded.
+// The keypad decision of a key press. Keypads with Num Lock off send other
+// keys, like "End" for 1, so the physical key counts too.
+export const getKeyboardDecision = (key: string, code: string): [number, RefereeDecision] | undefined =>
+  KEYBOARD_DECISIONS[key] ?? KEYBOARD_DECISIONS[code.replace(/^(Numpad|Digit)/, "")];
+
 export const LIGHTS_SHOWN_MS = 3000;

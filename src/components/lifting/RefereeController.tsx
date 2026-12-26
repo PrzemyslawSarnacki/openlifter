@@ -27,7 +27,7 @@ import { Dispatch } from "redux";
 
 import RefereeLightsView from "./RefereeLightsView";
 import { markLift, refereeDecision } from "../../actions/liftingActions";
-import { getAttemptKey, getVerdict, KEYBOARD_DECISIONS, LIGHTS_SHOWN_MS } from "../../logic/referees";
+import { getAttemptKey, getKeyboardDecision, getVerdict, LIGHTS_SHOWN_MS } from "../../logic/referees";
 
 import { Lift, RefereeDecision, RefereeInput, RefereeLights } from "../../types/dataTypes";
 import { GlobalState } from "../../types/stateTypes";
@@ -75,12 +75,20 @@ class RefereeController extends React.Component<Props> {
 
   handleKeyDown = (event: KeyboardEvent) => {
     if (this.props.input !== "keyboard") return;
-    // Typing a weight into the table isn't a decision.
+    // Typing a weight or a name isn't a decision. A dropdown or button that
+    // was clicked last still has focus, though, and must not swallow the keys.
     const target = event.target as HTMLElement | null;
-    if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
-    const mapped = KEYBOARD_DECISIONS[event.key];
+    const typing =
+      target !== null &&
+      (target.tagName === "TEXTAREA" ||
+        target.isContentEditable ||
+        (target instanceof HTMLInputElement && !["checkbox", "radio", "button"].includes(target.type)));
+    if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
+    const mapped = getKeyboardDecision(event.key, event.code);
     const attemptKey = this.getAttemptKey();
     if (mapped === undefined || attemptKey === null) return;
+    // Don't let the key also pick an option in a focused dropdown.
+    event.preventDefault();
     this.props.decide(mapped[0], mapped[1], attemptKey);
   };
 

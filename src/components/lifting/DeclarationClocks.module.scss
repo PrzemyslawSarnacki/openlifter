@@ -63,6 +63,18 @@
     }
   }
 
+  .declineButton {
+    margin-left: 6px;
+    border-color: #b8860b;
+    color: #7a5800;
+    font-weight: normal;
+
+    &:hover {
+      background: #ffc107;
+      color: #212529;
+    }
+  }
+
   .time {
     flex: 0 0 auto;
     min-width: 72px;

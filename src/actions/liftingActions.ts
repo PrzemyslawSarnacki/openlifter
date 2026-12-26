@@ -17,6 +17,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import {
+  DeclineAttemptAction,
   EnterAttemptAction,
   MarkLiftAction,
   UndoLiftAction,
@@ -53,6 +54,15 @@ export const enterAttempt = (
 // lift is "S", "B", or "D".
 // attempt is 1,2,3, etc., up to MAX_ATTEMPTS.
 // success is a bool for whether to mark the lift as a success or as a failure.
+// The lifter declines an attempt: it gets no weight and no decision, and
+// lifting goes on without it.
+export const declineAttempt = (entryId: number, lift: Lift, attemptOneIndexed: number): DeclineAttemptAction => ({
+  type: "DECLINE_ATTEMPT",
+  entryId,
+  lift,
+  attemptOneIndexed,
+});
+
 export const markLift = (entryId: number, lift: Lift, attemptOneIndexed: number, success: boolean): MarkLiftAction => {
   return {
     type: "MARK_LIFT",

@@ -108,7 +108,7 @@ class PhoneNotices extends React.Component<{ state: GlobalState }> {
           if (entry === undefined) return null;
           return (
             <Alert key={`${n.entryId}-${n.atMs}`} variant="info" style={{ padding: "4px 12px", marginBottom: 4 }}>
-              {getString("lifting.phone-declared", language)
+              {getString(n.declined ? "lifting.phone-declined" : "lifting.phone-declared", language)
                 .replace("{name}", entry.name)
                 .replace("{lift}", localizeLift(n.lift, language))
                 .replace("{attempt}", String(n.attempt))

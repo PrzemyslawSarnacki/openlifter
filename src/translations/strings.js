@@ -656,6 +656,38 @@ strings = strings.concat([
   { id: "examples.setup-hint", defaultMessage: "Not sure where to start? Load an example meet and change it to suit you." },
 ]);
 
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "lifter.declared-label", defaultMessage: "The table has your attempt" },
+  { id: "lifter.declared-note", defaultMessage: "You can still change it until time runs out or you are called to the platform." },
+  { id: "lifter.declared-locked", defaultMessage: "It can no longer be changed from here. Ask the scoring table if something is wrong." },
+  { id: "lifter.change-button", defaultMessage: "Change Weight" },
+  { id: "lifter.keep-weight", defaultMessage: "Keep {weight}" },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "live.lifter-links-show", defaultMessage: "Each Lifter's Own Link" },
+  { id: "live.lifter-links", defaultMessage: "Each lifter's own link" },
+  { id: "live.lifter-links-help", defaultMessage: "Send each lifter their own link, for example by text message, instead of or as well as a printed card. A link declares only for that lifter, so send it to them alone." },
+  { id: "live.lifter-links-search", defaultMessage: "Find a lifter" },
+  { id: "live.copied", defaultMessage: "Copied" },
+  { id: "live.share", defaultMessage: "Share" },
+  { id: "live.share-text", defaultMessage: "{name}, here is your link to declare your attempts at {meet}." },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "lifting.phone-declined", defaultMessage: "{name} declined {lift} attempt {attempt} from a phone or the tablet." },
+  { id: "lifting.button-decline", defaultMessage: "Decline" },
+  { id: "lifting.button-decline-confirm", defaultMessage: "Confirm Decline" },
+  { id: "lifting.decline-tooltip", defaultMessage: "{lifter} declines {lift} attempt {attempt}: it gets no weight and no decision, and lifting goes on. Typing a weight in that attempt later undoes it." },
+  { id: "lifting.declined", defaultMessage: "Declined" },
+  { id: "lifter.decline-button", defaultMessage: "Decline This Attempt" },
+  { id: "lifter.decline-confirm", defaultMessage: "Tap again to decline {lift} attempt {attempt}" },
+  { id: "lifter.declined-ok", defaultMessage: "Declined. The table knows you are not taking that attempt." },
+]);
+
 /* eslint-enable */
 
 exports.strings = strings;

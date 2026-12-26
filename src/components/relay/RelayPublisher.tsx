@@ -25,7 +25,7 @@ import React from "react";
 import { connect } from "react-redux";
 import { Dispatch } from "redux";
 
-import { enterAttempt, refereeDecision } from "../../actions/liftingActions";
+import { declineAttempt, enterAttempt, refereeDecision } from "../../actions/liftingActions";
 import {
   checkPhoneDeclaration,
   DeclarationReply,
@@ -76,6 +76,7 @@ export type PhoneDeclarationNotice = {
   storedKg: number; // What was declared, as stored.
   ok: boolean;
   atMs: number;
+  declined?: boolean; // The lifter passed the attempt.
 };
 let notices: Array<PhoneDeclarationNotice> = [];
 const noticeListeners = new Set<() => void>();
@@ -120,6 +121,7 @@ interface StateProps {
 interface DispatchProps {
   decide: (seat: number, decision: RefereeDecision, attemptKey: string) => void;
   enterAttempt: (entryId: number, lift: Lift, attempt: number, weightKg: number) => void;
+  declineAttempt: (entryId: number, lift: Lift, attempt: number) => void;
 }
 
 type Props = StateProps & DispatchProps;
@@ -163,7 +165,14 @@ class RelayPublisher extends React.Component<Props> {
       // Sharing was switched off: take the meet off a public server.
       const config = loadRelayConfig();
       if (config === null || !config.live) {
-        connection.clear(Array.from(this.published.keys())).finally(() => connection.close());
+        // Everything the meet publishes, not only what this connection got to
+        // send: an earlier connection may have sent the rest.
+        const paths = new Set([
+          ...Array.from(this.published.keys()),
+          ...Object.keys(makePublishedPieces(this.props.state)),
+          "declarations",
+        ]);
+        connection.clear(Array.from(paths)).finally(() => connection.close());
       } else {
         connection.close();
       }
@@ -270,7 +279,9 @@ class RelayPublisher extends React.Component<Props> {
       return;
     }
     if (others.length !== approvals.length) setApprovals(others);
-    if (result.ok) {
+    if (result.ok && result.decline) {
+      this.props.declineAttempt(entryId, declaration.lift, declaration.attempt);
+    } else if (result.ok) {
       this.props.enterAttempt(entryId, declaration.lift, declaration.attempt, result.storedKg);
     }
     this.replies.set(entryId, { at: declaration.at, ok: result.ok, reason: result.ok ? "" : result.reason });
@@ -281,6 +292,7 @@ class RelayPublisher extends React.Component<Props> {
       storedKg: result.ok ? result.storedKg : 0,
       ok: result.ok,
       atMs: now,
+      declined: result.ok && result.decline === true,
     });
     this.publish();
   };
@@ -326,6 +338,7 @@ const mapStateToProps = (state: GlobalState): StateProps => ({ state });
 const mapDispatchToProps = (dispatch: Dispatch): DispatchProps => ({
   decide: (seat, decision, attemptKey) => dispatch(refereeDecision(seat, decision, attemptKey)),
   enterAttempt: (entryId, lift, attempt, weightKg) => dispatch(enterAttempt(entryId, lift, attempt, weightKg)),
+  declineAttempt: (entryId, lift, attempt) => dispatch(declineAttempt(entryId, lift, attempt)),
 });
 
 export default connect(mapStateToProps, mapDispatchToProps)(RelayPublisher);

@@ -171,6 +171,9 @@ const startFirebaseHost = (config: RelayConfig, options: HostOptions): HostConne
 
 const topicBase = (room: string): string => `openlifter/${room}`;
 
+// How long Stop Sharing waits for a connection that is still starting.
+const CLEAR_WAIT_MS = 8000;
+
 // What is signed for one piece of the meet: where it goes, when it was
 // made, and the sealed piece, so an old or moved piece can't pass as new.
 const signedText = (topic: string, at: number, sealed: string): string => `${topic}\n${at}\n${sealed}`;
@@ -224,6 +227,11 @@ const startPublicHost = (config: RelayConfig, options: HostOptions): HostConnect
       return messages.every(([topic, payload]) => client.publish(topic, payload, true));
     },
     clear: async (paths) => {
+      // A connection made a moment ago may not be up yet: messages sent
+      // before then would be lost, and the meet left on the server.
+      for (let waited = 0; client.status !== "connected" && waited < CLEAR_WAIT_MS; waited += 100) {
+        await new Promise((resolve) => window.setTimeout(resolve, 100));
+      }
       // An empty retained message makes the server forget the last one.
       paths.forEach((path) => client.publish(`${base}/s/${path}`, "", true));
       SEATS.forEach((seat) => client.publish(`${base}/r/${seat}`, "", true));

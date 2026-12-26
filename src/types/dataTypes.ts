@@ -112,6 +112,9 @@ export type Entry = {
   team: string;
   guest: boolean;
   instagram?: string; // Optional to maintain dataVersion compat.
+  // Attempts the lifter declined (passed), like "S2". Such an attempt has no
+  // weight and no decision. Optional, so older saved meets load unchanged.
+  declined?: Array<string>;
   notes: string;
   bodyweightKg: number;
   squatRackInfo: string;

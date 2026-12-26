@@ -130,6 +130,13 @@ table.liftingtable {
   color: red;
 }
 
+// A declined (passed) attempt.
+.liftingtable td.declined,
+.liftingtable td.declined input::placeholder {
+  color: #6c757d;
+  font-style: italic;
+}
+
 input.attemptInput {
   font-size: $row-font-size;
   border-radius: 0px;

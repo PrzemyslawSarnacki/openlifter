@@ -26,7 +26,7 @@ import React from "react";
 import { connect } from "react-redux";
 import { Dispatch } from "redux";
 
-import { enterAttempt } from "../../actions/liftingActions";
+import { declineAttempt, enterAttempt } from "../../actions/liftingActions";
 import {
   formatClock,
   getPendingDeclarations,
@@ -59,12 +59,14 @@ interface StateProps {
 interface DispatchProps {
   setTimedOutAttempt: (d: TimedOutDeclaration) => void;
   declare: (entryId: number, lift: Lift, attemptOneIndexed: number, weightKg: number) => void;
+  decline: (entryId: number, lift: Lift, attemptOneIndexed: number) => void;
 }
 
 type Props = OwnProps & StateProps & DispatchProps;
 
 interface InternalState {
   nowMs: number;
+  confirmDecline: string | null; // The row whose Decline asks to be clicked again.
 }
 
 class DeclarationClocks extends React.Component<Props, InternalState> {
@@ -72,7 +74,7 @@ class DeclarationClocks extends React.Component<Props, InternalState> {
 
   constructor(props: Props) {
     super(props);
-    this.state = { nowMs: Date.now() };
+    this.state = { nowMs: Date.now(), confirmDecline: null };
   }
 
   componentDidMount() {
@@ -124,7 +126,31 @@ class DeclarationClocks extends React.Component<Props, InternalState> {
             </button>
           );
         })}
+        {this.renderDecline(entry, lift, attemptOneIndexed)}
       </span>
+    );
+  };
+
+  // Declining takes two clicks, so a slip doesn't cost a lifter an attempt.
+  renderDecline = (entry: Entry, lift: Lift, attemptOneIndexed: number) => {
+    const key = `${entry.id}-${lift}-${attemptOneIndexed}`;
+    const asking = this.state.confirmDecline === key;
+    return (
+      <button
+        type="button"
+        className={`${styles.quickButton} ${styles.declineButton}`}
+        onClick={() => {
+          if (!asking) {
+            this.setState({ confirmDecline: key });
+            return;
+          }
+          this.setState({ confirmDecline: null });
+          this.props.decline(entry.id, lift, attemptOneIndexed);
+        }}
+        onBlur={() => asking && this.setState({ confirmDecline: null })}
+      >
+        {getString(asking ? "lifting.button-decline-confirm" : "lifting.button-decline", this.props.language)}
+      </button>
     );
   };
 
@@ -184,6 +210,7 @@ const mapDispatchToProps = (dispatch: Dispatch): DispatchProps => ({
     dispatch(enterAttempt(d.entryId, d.lift, d.attemptOneIndexed, d.weightKg, true)),
   declare: (entryId, lift, attemptOneIndexed, weightKg) =>
     dispatch(enterAttempt(entryId, lift, attemptOneIndexed, weightKg)),
+  decline: (entryId, lift, attemptOneIndexed) => dispatch(declineAttempt(entryId, lift, attemptOneIndexed)),
 });
 
 export default connect(mapStateToProps, mapDispatchToProps)(DeclarationClocks);

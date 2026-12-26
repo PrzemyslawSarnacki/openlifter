@@ -49,6 +49,7 @@ interface OwnProps {
   lift: Lift;
   attemptOneIndexed: number;
   id: string;
+  placeholder?: string; // Shown while empty, like "Declined".
 }
 
 interface DispatchProps {
@@ -188,7 +189,7 @@ class AttemptInput extends React.Component<Props, InternalState> {
         <Form.Control
           id={this.props.id}
           type="text"
-          placeholder=""
+          placeholder={this.props.placeholder ?? ""}
           value={this.state.value}
           onKeyDown={this.handleKeyDown}
           onChange={this.handleChange}

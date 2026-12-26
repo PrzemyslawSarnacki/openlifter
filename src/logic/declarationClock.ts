@@ -33,6 +33,7 @@ import { attemptKg, isAttemptDeclared } from "./sport";
 import { DeclarationClock, Entry } from "../types/dataTypes";
 import { EnterAttemptAction, MarkLiftAction } from "../types/actionTypes";
 import { GlobalState, MeetState } from "../types/stateTypes";
+import { isAttemptDeclined } from "./declines";
 
 // Clocks older than this are dropped from the saved state.
 const KEEP_MS = 60 * 60 * 1000;
@@ -117,8 +118,9 @@ const getRunningClocks = (state: GlobalState, nowMs: number): Array<ClockInfo> =
     const entry = index === undefined ? undefined : state.registration.entries[index];
     if (entry === undefined || entry.id !== clock.entryId) continue;
 
-    // The judged attempt was reset.
+    // The judged attempt was reset, or the lifter declined the next one.
     if (entry[liftToStatusFieldName(clock.lift)][clock.attemptOneIndexed - 2] === 0) continue;
+    if (isAttemptDeclined(entry, clock.lift, clock.attemptOneIndexed)) continue;
 
     const declared = isAttemptDeclared(entry[liftToAttemptFieldName(clock.lift)][clock.attemptOneIndexed - 1]);
     const secondsLeft = limit - Math.floor((nowMs - clock.startedMs) / 1000);

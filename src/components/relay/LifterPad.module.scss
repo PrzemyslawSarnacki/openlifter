@@ -117,6 +117,60 @@
   }
 }
 
+// Once the table has the weight: what it has, and a way to change it.
+.declaredBox {
+  margin-top: 10px;
+  padding: 14px;
+  border: 2px solid #2ea043;
+  border-radius: 10px;
+  background: rgba(46, 160, 67, 0.12);
+  text-align: center;
+}
+
+.declaredLabel {
+  font-size: 15px;
+  color: #8b949e;
+}
+
+.declaredWeight {
+  font-size: 40px;
+  font-weight: bold;
+  color: #3fb950;
+  white-space: nowrap;
+}
+
+.declaredNote {
+  margin-top: 4px;
+  font-size: 14px;
+  color: #c9d1d9;
+}
+
+.secondary {
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid #30363d;
+  border-radius: 10px;
+  background: #21262d;
+  color: #e6edf3;
+  font-size: 18px;
+  font-weight: bold;
+  touch-action: manipulation;
+}
+
+.declineButton {
+  border-color: #6e5400;
+  background: transparent;
+  color: #e3b341;
+  font-size: 16px;
+  font-weight: normal;
+}
+
+.declinedCell {
+  color: #8b949e;
+  font-style: italic;
+}
+
 .hint {
   margin-top: 6px;
   font-size: 14px;
