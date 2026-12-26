@@ -36,10 +36,27 @@ const isLocalhost = Boolean(
     window.location.hostname.match(/^127(?:\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)){3}$/),
 );
 
+// How often an open app checks for a new version.
+const UPDATE_CHECK_MS = 10 * 60 * 1000;
+
 function registerValidSW(swUrl, config) {
   navigator.serviceWorker
     .register(swUrl)
     .then((registration) => {
+      // A new version may have downloaded on an earlier visit and still be
+      // waiting: offer it now, as no "update found" event will come for it.
+      if (registration.waiting && navigator.serviceWorker.controller && config && config.onUpdate) {
+        config.onUpdate(registration);
+      }
+
+      // Look for new versions while the app stays open, as phones at a meet
+      // do for hours, and whenever it comes back to the screen.
+      const check = () => registration.update().catch(() => undefined);
+      window.setInterval(check, UPDATE_CHECK_MS);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") check();
+      });
+
       registration.onupdatefound = () => {
         const installingWorker = registration.installing;
         if (installingWorker == null) {

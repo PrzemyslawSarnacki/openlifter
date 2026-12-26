@@ -22,6 +22,7 @@ import ReactDOM from "react-dom";
 import * as serviceWorker from "./serviceWorker";
 import App from "./App";
 import { UPDATE_EVENT } from "./components/UpdateBanner";
+import { getDisplayWindow } from "./logic/displayWindows";
 
 import "./bootstrap-custom/bootstrap.scss";
 import "react-datepicker/dist/react-datepicker.css";
@@ -34,6 +35,22 @@ if (rootElement !== null) {
 // Keep the app working offline, so a meet survives the venue's Wi-Fi
 // dropping. New versions wait until the user chooses to reload.
 serviceWorker.register({
-  onUpdate: (registration: ServiceWorkerRegistration) =>
-    window.dispatchEvent(new CustomEvent(UPDATE_EVENT, { detail: registration })),
+  onUpdate: (registration: ServiceWorkerRegistration) => {
+    // Phones, tablets and screens (referees, lifters, overlays) keep nothing
+    // of their own, so they start a new version straight away: otherwise
+    // they would keep running the old one, with nobody to press a button.
+    const waiting = registration.waiting;
+    if (getDisplayWindow() !== null && waiting !== null) {
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (reloaded) return;
+        reloaded = true;
+        window.location.reload();
+      });
+      waiting.postMessage({ type: "SKIP_WAITING" });
+      return;
+    }
+    // The scoring computer asks first, so a meet is never interrupted.
+    window.dispatchEvent(new CustomEvent(UPDATE_EVENT, { detail: registration }));
+  },
 });
