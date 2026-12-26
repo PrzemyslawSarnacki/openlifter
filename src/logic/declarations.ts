@@ -23,6 +23,7 @@
 import { checkAttemptWeight } from "./attemptCheck";
 import { liftToAttemptFieldName, liftToStatusFieldName } from "./entry";
 import { getOverlayInfo } from "./overlay";
+import { getFineStep } from "./quickAttempts";
 import { getAttemptKey } from "./referees";
 import { attemptKg, getLiftsOfEvents, getMeetLifts, isAttemptDeclared, toStoredAttemptKg } from "./sport";
 import { kg2lbs, lbs2kg } from "./units";
@@ -51,7 +52,7 @@ export const readPhoneDeclaration = (x: unknown): PhoneDeclaration | null => {
 export type DeclarationReply = {
   at: number; // The declaration's own time, so the phone knows which one this answers.
   ok: boolean;
-  reason: TranslationId | "";
+  reason: TranslationId | ""; // "declare.waiting-approval" while the table decides.
 };
 
 // The lifts this lifter takes, in lifting order.
@@ -82,13 +83,17 @@ export const getClockSecondsLeft = (
 const isOnPlatform = (state: GlobalState, entryId: number, lift: Lift, attempt: number): boolean =>
   getOverlayInfo(state)?.attemptKey === getAttemptKey(entryId, lift, attempt);
 
-export type Acceptance = { ok: true; storedKg: number } | { ok: false; reason: TranslationId };
+// A weight between the usual steps ("chipped", like 31.5 kg when plates go
+// up by 1.25) waits for the table's approval instead of going in by itself.
+export type Acceptance = { ok: true; storedKg: number; needsApproval: boolean } | { ok: false; reason: TranslationId };
 
 export const checkPhoneDeclaration = (
   state: GlobalState,
   entry: Entry,
   d: PhoneDeclaration,
   nowMs: number,
+  // When the table approves a request, the clock was already checked on arrival.
+  ignoreClock = false,
 ): Acceptance => {
   const fail = (reason: TranslationId): Acceptance => ({ ok: false, reason });
   if (!getLifterLifts(state, entry).includes(d.lift) || d.attempt < 1 || d.attempt > 3) {
@@ -100,13 +105,15 @@ export const checkPhoneDeclaration = (
   if (isOnPlatform(state, entry.id, d.lift, d.attempt)) return fail("declare.on-platform");
 
   const secondsLeft = getClockSecondsLeft(state, entry, d.lift, d.attempt, nowMs);
-  if (secondsLeft !== null && secondsLeft <= 0) return fail("declare.too-late");
+  if (!ignoreClock && secondsLeft !== null && secondsLeft <= 0) return fail("declare.too-late");
 
   const { inKg, sport, minAttemptIncreaseKg } = state.meet;
   const problem = checkAttemptWeight(entry, d.lift, d.attempt, d.typed, inKg, sport, minAttemptIncreaseKg ?? 0);
   if (problem !== null) return fail(problem.id);
 
-  return { ok: true, storedKg: toStoredAttemptKg(d.lift, inKg ? d.typed : lbs2kg(d.typed)) };
+  const step = getFineStep(state.meet);
+  const chipped = Math.abs(d.typed / step - Math.round(d.typed / step)) > 1e-6;
+  return { ok: true, storedKg: toStoredAttemptKg(d.lift, inKg ? d.typed : lbs2kg(d.typed)), needsApproval: chipped };
 };
 
 // The attempt a lifter can declare next, for their phone.

@@ -24,7 +24,15 @@ import { connect } from "react-redux";
 
 import Alert from "react-bootstrap/Alert";
 
-import { getPhoneNotices, subscribePhoneNotices } from "./RelayPublisher";
+import Button from "react-bootstrap/Button";
+
+import {
+  decideApproval,
+  getPendingApprovals,
+  getPhoneNotices,
+  subscribePendingApprovals,
+  subscribePhoneNotices,
+} from "./RelayPublisher";
 import { attemptKg, isBodyweightAttempt } from "../../logic/sport";
 import { getString, localizeLift } from "../../logic/strings";
 import { displayWeight, kg2lbs } from "../../logic/units";
@@ -35,40 +43,76 @@ const SHOWN_MS = 20_000;
 
 class PhoneNotices extends React.Component<{ state: GlobalState }> {
   unsubscribe: (() => void) | null = null;
+  unsubscribeApprovals: (() => void) | null = null;
   ticker: number | undefined;
 
   componentDidMount() {
     this.unsubscribe = subscribePhoneNotices(() => this.forceUpdate());
+    this.unsubscribeApprovals = subscribePendingApprovals(() => this.forceUpdate());
     this.ticker = window.setInterval(() => this.forceUpdate(), 5000);
   }
 
   componentWillUnmount() {
     if (this.unsubscribe) this.unsubscribe();
+    if (this.unsubscribeApprovals) this.unsubscribeApprovals();
     window.clearInterval(this.ticker);
   }
+
+  weightText = (storedKg: number): string => {
+    const { meet, language } = this.props.state;
+    if (isBodyweightAttempt(storedKg)) return getString("lifter.bodyweight-short", language);
+    const kg = attemptKg(storedKg);
+    return displayWeight(meet.inKg ? kg : kg2lbs(kg), language) + (meet.inKg ? " kg" : " lb");
+  };
 
   render() {
     const { state } = this.props;
     const language = state.language;
+    const entryOf = (id: number) => {
+      const entry = state.registration.entries[state.registration.lookup[id]];
+      return entry !== undefined && entry.id === id ? entry : undefined;
+    };
+    const approvals = getPendingApprovals();
     const recent = getPhoneNotices().filter((n) => n.ok && Date.now() - n.atMs < SHOWN_MS);
-    if (recent.length === 0) return null;
+    if (recent.length === 0 && approvals.length === 0) return null;
     return (
       <div style={{ margin: "4px 0" }}>
+        {approvals.length > 0 && (
+          <Alert variant="warning" style={{ padding: "6px 12px", marginBottom: 4 }}>
+            <strong>{getString("lifting.approval-title", language)}</strong>
+            {approvals.map((a) => {
+              const entry = entryOf(a.entryId);
+              if (entry === undefined) return null;
+              return (
+                <div key={`${a.entryId}-${a.declaration.at}`} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <span style={{ flex: "1 1 auto" }}>
+                    {getString("lifting.approval-row", language)
+                      .replace("{name}", entry.name)
+                      .replace("{lift}", localizeLift(a.declaration.lift, language))
+                      .replace("{attempt}", String(a.declaration.attempt))
+                      .replace("{weight}", this.weightText(a.storedKg))}
+                  </span>
+                  <Button size="sm" variant="success" onClick={() => decideApproval(a, true)}>
+                    {getString("lifting.approve", language)}
+                  </Button>
+                  <Button size="sm" variant="outline-danger" onClick={() => decideApproval(a, false)}>
+                    {getString("lifting.refuse", language)}
+                  </Button>
+                </div>
+              );
+            })}
+          </Alert>
+        )}
         {recent.map((n) => {
-          const entry = state.registration.entries[state.registration.lookup[n.entryId]];
+          const entry = entryOf(n.entryId);
           if (entry === undefined) return null;
-          const stored = n.storedKg;
-          const kg = attemptKg(stored);
-          const weight = isBodyweightAttempt(stored)
-            ? getString("lifter.bodyweight-short", language)
-            : displayWeight(state.meet.inKg ? kg : kg2lbs(kg), language) + (state.meet.inKg ? " kg" : " lb");
           return (
             <Alert key={`${n.entryId}-${n.atMs}`} variant="info" style={{ padding: "4px 12px", marginBottom: 4 }}>
               {getString("lifting.phone-declared", language)
                 .replace("{name}", entry.name)
                 .replace("{lift}", localizeLift(n.lift, language))
                 .replace("{attempt}", String(n.attempt))
-                .replace("{weight}", weight)}
+                .replace("{weight}", this.weightText(n.storedKg))}
             </Alert>
           );
         })}

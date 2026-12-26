@@ -24,6 +24,7 @@ import { connect } from "react-redux";
 import Form from "react-bootstrap/Form";
 
 import { checkAttemptWeight } from "../../logic/attemptCheck";
+import { getFineStep } from "../../logic/quickAttempts";
 import { liftToAttemptFieldName } from "../../logic/entry";
 import { enterAttempt } from "../../actions/liftingActions";
 import { kg2lbs, lbs2kg, string2number, displayWeight } from "../../logic/units";
@@ -127,7 +128,21 @@ class AttemptInput extends React.Component<Props, InternalState> {
   handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
       event.currentTarget.blur();
+    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      // Step the weight instead of typing it; Shift takes bigger steps.
+      event.preventDefault();
+      const step = getFineStep(this.props) * (event.shiftKey ? 4 : 1) * (event.key === "ArrowUp" ? 1 : -1);
+      const typed = Number(this.state.value.replace(",", "."));
+      const base = this.state.value.trim() !== "" && !isNaN(typed) ? typed : this.previousWeight();
+      this.setState({ value: displayWeight(Math.max(0, base + step), this.props.language) });
     }
+  };
+
+  // The weight of the attempt before this one, in the meet's unit, to step from.
+  previousWeight = (): number => {
+    if (this.props.attemptOneIndexed < 2) return 0;
+    const kg = attemptKg(this.props.entry[liftToAttemptFieldName(this.props.lift)][this.props.attemptOneIndexed - 2]);
+    return this.props.inKg ? kg : Math.round(kg2lbs(kg) * 2) / 2;
   };
 
   handleChange = (event: React.BaseSyntheticEvent) => {
@@ -178,7 +193,7 @@ class AttemptInput extends React.Component<Props, InternalState> {
           onKeyDown={this.handleKeyDown}
           onChange={this.handleChange}
           onBlur={this.handleBlur}
-          title={reason !== "" ? reason : undefined}
+          title={reason !== "" ? reason : getString("lifting.attempt-arrows-tip", this.props.language)}
           // Nothing for Valid == we don't want borders.
           isInvalid={validation === "error"}
           // Special rules in the _openlifter.scss override warning styles.

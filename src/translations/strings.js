@@ -560,9 +560,6 @@ strings = strings.concat([
   { id: "lifter.time-up", defaultMessage: "Time to declare is up" },
   { id: "lifter.time-left", defaultMessage: "{time} left to declare" },
   { id: "lifter.weight", defaultMessage: "Weight" },
-  { id: "lifter.bodyweight-hint", defaultMessage: "Enter 0 for a bodyweight attempt." },
-  { id: "lifter.change", defaultMessage: "Change Attempt" },
-  { id: "lifter.declare", defaultMessage: "Declare Attempt" },
   { id: "lifter.on-platform", defaultMessage: "On the platform" },
   { id: "lifter.on-deck", defaultMessage: "On deck" },
   { id: "lifter.in-the-hole", defaultMessage: "In the hole" },
@@ -593,7 +590,54 @@ strings = strings.concat([
 
 // Strings added for streetlifting support.
 strings = strings.concat([
-  { id: "lifting.phone-declared", defaultMessage: "{name} declared {weight} for {lift} attempt {attempt} from their phone." },
+  { id: "lifting.phone-declared", defaultMessage: "{name} declared {weight} for {lift} attempt {attempt} from a phone or the tablet." },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "lifter.same", defaultMessage: "Same" },
+  { id: "lifter.less", defaultMessage: "Less weight" },
+  { id: "lifter.more", defaultMessage: "More weight" },
+  { id: "lifter.type-exact", defaultMessage: "Type an exact weight" },
+  { id: "lifter.tap-to-type", defaultMessage: "Tap the weight to type an exact one." },
+  { id: "lifter.tap-to-type-belt", defaultMessage: "Tap the weight to type an exact one; 0 is a bodyweight attempt." },
+  { id: "lifter.declare-weight", defaultMessage: "Declare {weight}" },
+  { id: "lifter.change-weight", defaultMessage: "Change to {weight}" },
+  { id: "lifter.attempts-before", defaultMessage: "{count} attempts before yours" },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "lifting.attempt-arrows-tip", defaultMessage: "↑ and ↓ change the weight by one step; with Shift, by four." },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "kiosk.done", defaultMessage: "Done" },
+  { id: "kiosk.title", defaultMessage: "Declare your next attempt" },
+  { id: "kiosk.no-camera", defaultMessage: "The camera isn't available. Allow it for this page, or tap your name below." },
+  { id: "kiosk.other-card", defaultMessage: "That card isn't for this meet." },
+  { id: "kiosk.stop-scanning", defaultMessage: "Stop Scanning" },
+  { id: "kiosk.scan", defaultMessage: "Scan My Card" },
+  { id: "kiosk.search", defaultMessage: "Find your name" },
+  { id: "kiosk.no-scanner", defaultMessage: "This browser can't read QR codes. Scan your card with your own phone's camera instead." },
+  { id: "live.kiosk", defaultMessage: "Self-service tablet" },
+  { id: "live.kiosk-help", defaultMessage: "Open this on a tablet at the scoring table. Lifters scan their card or tap their name, then declare. It can declare for any lifter, so keep it on that tablet." },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "declare.waiting-approval", defaultMessage: "That weight is between the usual steps, so the table has to approve it. Waiting for the table…" },
+  { id: "declare.refused-by-table", defaultMessage: "The table didn't approve that weight. Choose another one." },
+  { id: "lifting.approval-title", defaultMessage: "Waiting for approval" },
+  { id: "lifting.approval-row", defaultMessage: "{name}: {lift} attempt {attempt}, {weight}" },
+  { id: "lifting.approve", defaultMessage: "Approve" },
+  { id: "lifting.refuse", defaultMessage: "Refuse" },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "home.example-confirm", defaultMessage: "Replace the meet you have open with the example meet? Save it to a file first if you want to keep it." },
 ]);
 
 /* eslint-enable */

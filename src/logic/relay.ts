@@ -456,6 +456,11 @@ export const makeViewerLink = (config: RelayConfig, view: LiveView): string =>
 export const makeRefereeLink = (config: RelayConfig, seat: Seat): string =>
   `${appBaseUrl()}?referee#${followParams(config)}&key=${config.refereeKey}&seat=${seat}`;
 
+// The self-service tablet's link. It carries the meet's lifter secret, so it
+// can declare for any lifter: keep it on the tablet at the scoring table.
+export const makeKioskLink = (config: RelayConfig): string =>
+  `${appBaseUrl()}?kiosk#${followParams(config)}&ls=${config.lifterSecret}`;
+
 // A lifter's link, with their own key from deriveLifterSecret().
 export const makeLifterLink = (config: RelayConfig, entryId: number, lifterKey: string): string =>
   `${appBaseUrl()}?lifter#${followParams(config)}&e=${entryId}&l=${lifterKey}`;
@@ -474,6 +479,7 @@ export type LinkParams = {
   view: LiveView;
   entryId: number | null;
   lifterKey: string;
+  lifterSecret: string; // Only in the self-service tablet's link.
 };
 
 const KEY = /^[A-Za-z0-9_-]{6,43}$/;
@@ -492,6 +498,7 @@ export const readLinkParams = (search: string, hash = ""): LinkParams | null => 
     view: (view === "announce" || view === "results" ? view : "overlay") as LiveView,
     entryId: /^[0-9]{1,9}$/.test(entryId) ? Number(entryId) : null,
     lifterKey: KEY.test(get("l")) ? get("l") : "",
+    lifterSecret: KEY.test(get("ls")) ? get("ls") : "",
   };
 
   if (get("via") === "public") {

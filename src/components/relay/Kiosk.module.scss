@@ -1,0 +1,84 @@
+// The self-service tablet: big targets, readable from a step away.
+
+.kiosk {
+  min-height: 100vh;
+  padding: 24px;
+  background: #0f1115;
+  color: #ffffff;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+}
+
+.title {
+  margin-bottom: 16px;
+  font-size: 30px;
+  font-weight: bold;
+}
+
+.scanner {
+  margin-bottom: 16px;
+}
+
+.video {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  transform: scaleX(-1); // A mirror, like the front camera's own preview.
+}
+
+.primary,
+.secondary {
+  padding: 16px 28px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 24px;
+  font-weight: bold;
+  touch-action: manipulation;
+}
+
+.primary {
+  background: #2ea043;
+  color: #ffffff;
+}
+
+.secondary {
+  background: #30363d;
+  color: #ffffff;
+}
+
+.message {
+  margin: 12px 0;
+  font-size: 18px;
+  color: #f2cc60;
+}
+
+.search {
+  width: 100%;
+  max-width: 480px;
+  margin: 8px 0 12px;
+  padding: 12px;
+  border: 2px solid #30363d;
+  border-radius: 10px;
+  background: #0f1115;
+  color: #ffffff;
+  font-size: 22px;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.lifter {
+  padding: 18px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: #1c2128;
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: bold;
+  text-align: left;
+  touch-action: manipulation;
+}

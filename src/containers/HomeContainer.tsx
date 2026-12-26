@@ -40,6 +40,7 @@ import ErrorModal from "../components/ErrorModal";
 import { getString } from "../logic/strings";
 
 import { stateVersion, releaseVersion, releaseDate } from "../versions";
+import { makeExampleMeet } from "../logic/exampleMeet";
 
 import styles from "../components/common/ContentArea.module.scss";
 
@@ -145,6 +146,13 @@ class HomeContainer extends React.Component<Props, InternalState> {
       }
     };
     reader.readAsText(selectedFile);
+  };
+
+  // Loads a made-up streetlifting meet to try things with.
+  handleExampleClick = () => {
+    const language = this.props.redux.language;
+    if (this.props.redux.meet.name && !window.confirm(getString("home.example-confirm", language))) return;
+    this.props.overwriteStore(makeExampleMeet(language));
   };
 
   handleSaveClick = () => {
@@ -264,6 +272,9 @@ class HomeContainer extends React.Component<Props, InternalState> {
                     <FormattedMessage id="home.button-save-tofile" defaultMessage="Save to File" />
                   </Button>
                   <BackupControls style={buttonMargin} />
+                  <Button variant="outline-secondary" block onClick={this.handleExampleClick} style={buttonMargin}>
+                    <FormattedMessage id="home.button-example" defaultMessage="Try the Example Meet" />
+                  </Button>
                 </div>
               </Col>
 

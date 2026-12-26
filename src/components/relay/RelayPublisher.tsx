@@ -26,7 +26,12 @@ import { connect } from "react-redux";
 import { Dispatch } from "redux";
 
 import { enterAttempt, refereeDecision } from "../../actions/liftingActions";
-import { checkPhoneDeclaration, DeclarationReply, readPhoneDeclaration } from "../../logic/declarations";
+import {
+  checkPhoneDeclaration,
+  DeclarationReply,
+  PhoneDeclaration,
+  readPhoneDeclaration,
+} from "../../logic/declarations";
 import { getOverlayInfo } from "../../logic/overlay";
 import {
   diffPieces,
@@ -84,6 +89,30 @@ const addNotice = (notice: PhoneDeclarationNotice) => {
   noticeListeners.forEach((l) => l());
 };
 
+// Declarations between the usual steps, waiting for the table to approve.
+export type PendingApproval = {
+  entryId: number;
+  declaration: PhoneDeclaration;
+  storedKg: number;
+  receivedMs: number; // When it arrived: the clock is checked as of then.
+};
+let approvals: Array<PendingApproval> = [];
+const approvalListeners = new Set<() => void>();
+export const getPendingApprovals = (): Array<PendingApproval> => approvals;
+export const subscribePendingApprovals = (l: () => void): (() => void) => {
+  approvalListeners.add(l);
+  return () => approvalListeners.delete(l);
+};
+const setApprovals = (next: Array<PendingApproval>) => {
+  approvals = next;
+  approvalListeners.forEach((l) => l());
+};
+
+// The publisher that is running, for the Lifting page's approve buttons.
+let active: RelayPublisher | null = null;
+export const decideApproval = (approval: PendingApproval, approve: boolean): void =>
+  active?.decideApproval(approval, approve);
+
 interface StateProps {
   state: GlobalState;
 }
@@ -109,11 +138,14 @@ class RelayPublisher extends React.Component<Props> {
   unsubscribe: (() => void) | null = null;
 
   componentDidMount() {
+    active = this;
     this.unsubscribe = subscribeRelayConfig(this.restart);
     this.restart();
   }
 
   componentWillUnmount() {
+    if (active === this) active = null;
+    setApprovals([]);
     this.stop();
     if (this.unsubscribe) this.unsubscribe();
   }
@@ -229,6 +261,15 @@ class RelayPublisher extends React.Component<Props> {
     if (entry === undefined || entry.id !== entryId) return;
 
     const result = checkPhoneDeclaration(state, entry, declaration, now);
+    // A newer declaration replaces one still waiting for approval.
+    const others = approvals.filter((a) => a.entryId !== entryId);
+    if (result.ok && result.needsApproval) {
+      setApprovals([...others, { entryId, declaration, storedKg: result.storedKg, receivedMs: now }]);
+      this.replies.set(entryId, { at: declaration.at, ok: false, reason: "declare.waiting-approval" });
+      this.publish();
+      return;
+    }
+    if (others.length !== approvals.length) setApprovals(others);
     if (result.ok) {
       this.props.enterAttempt(entryId, declaration.lift, declaration.attempt, result.storedKg);
     }
@@ -241,6 +282,37 @@ class RelayPublisher extends React.Component<Props> {
       ok: result.ok,
       atMs: now,
     });
+    this.publish();
+  };
+
+  // The table approves or refuses a declaration between the usual steps.
+  // Approval checks the rules again, except the clock: the request came in time.
+  decideApproval = (approval: PendingApproval, approve: boolean) => {
+    setApprovals(approvals.filter((a) => a !== approval));
+    const { entryId, declaration } = approval;
+    const state = this.props.state;
+    const entry = state.registration.entries[state.registration.lookup[entryId]];
+    if (entry === undefined) return;
+
+    let reply: DeclarationReply = { at: declaration.at, ok: false, reason: "declare.refused-by-table" };
+    if (approve) {
+      const result = checkPhoneDeclaration(state, entry, declaration, approval.receivedMs, true);
+      if (result.ok) {
+        this.props.enterAttempt(entryId, declaration.lift, declaration.attempt, result.storedKg);
+        reply = { at: declaration.at, ok: true, reason: "" };
+        addNotice({
+          entryId,
+          lift: declaration.lift,
+          attempt: declaration.attempt,
+          storedKg: result.storedKg,
+          ok: true,
+          atMs: Date.now(),
+        });
+      } else {
+        reply = { at: declaration.at, ok: false, reason: result.reason };
+      }
+    }
+    this.replies.set(entryId, reply);
     this.publish();
   };
 

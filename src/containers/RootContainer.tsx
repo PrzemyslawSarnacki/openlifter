@@ -49,6 +49,7 @@ import LiveViewer from "../components/relay/LiveViewer";
 import RefereePad from "../components/relay/RefereePad";
 import LifterPad from "../components/relay/LifterPad";
 import LifterCards from "../components/relay/LifterCards";
+import Kiosk from "../components/relay/Kiosk";
 import { getDisplayWindow } from "../logic/displayWindows";
 
 class RootContainer extends React.Component {
@@ -77,6 +78,8 @@ class RootContainer extends React.Component {
         return <LifterPad />;
       case "lifter-cards":
         return <LifterCards />;
+      case "kiosk":
+        return <Kiosk />;
       default:
         break;
     }

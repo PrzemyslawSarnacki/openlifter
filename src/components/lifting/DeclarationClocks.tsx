@@ -34,9 +34,10 @@ import {
   TimedOutDeclaration,
 } from "../../logic/declarationClock";
 import { liftToAttemptFieldName } from "../../logic/entry";
-import { attemptKg, isBeltLift, isBodyweightAttempt } from "../../logic/sport";
+import { getQuickAttempts } from "../../logic/quickAttempts";
+import { attemptKg, isBeltLift, isBodyweightAttempt, toStoredAttemptKg } from "../../logic/sport";
 import { getString } from "../../logic/strings";
-import { displayWeight, kg2lbs } from "../../logic/units";
+import { displayWeight, kg2lbs, lbs2kg } from "../../logic/units";
 
 import { Entry, Language, Lift } from "../../types/dataTypes";
 import { GlobalState } from "../../types/stateTypes";
@@ -57,6 +58,7 @@ interface StateProps {
 
 interface DispatchProps {
   setTimedOutAttempt: (d: TimedOutDeclaration) => void;
+  declare: (entryId: number, lift: Lift, attemptOneIndexed: number, weightKg: number) => void;
 }
 
 type Props = OwnProps & StateProps & DispatchProps;
@@ -103,6 +105,29 @@ class DeclarationClocks extends React.Component<Props, InternalState> {
     window.clearInterval(this.ticker);
   }
 
+  // One tap declares for the lifter: the same weight after a miss, or a usual jump.
+  renderQuick = (entry: Entry, lift: Lift, attemptOneIndexed: number) => {
+    const { meet } = this.props.state;
+    return (
+      <span className={styles.quick}>
+        {getQuickAttempts(meet, entry, lift, attemptOneIndexed).map((q) => {
+          const kg = meet.inKg ? q.value : lbs2kg(q.value);
+          return (
+            <button
+              key={q.label + q.value}
+              type="button"
+              className={styles.quickButton}
+              title={displayWeight(q.value, this.props.language) + (meet.inKg ? " kg" : " lb")}
+              onClick={() => this.props.declare(entry.id, lift, attemptOneIndexed, toStoredAttemptKg(lift, kg))}
+            >
+              {q.same ? getString("lifter.same", this.props.language) : q.label}
+            </button>
+          );
+        })}
+      </span>
+    );
+  };
+
   render() {
     const pending = getPendingDeclarations(this.props.state, this.state.nowMs);
     if (pending.length === 0) return null;
@@ -122,6 +147,10 @@ class DeclarationClocks extends React.Component<Props, InternalState> {
         <div key={p.entry.id} className={classes.join(" ")}>
           <span className={styles.name}>{p.entry.name}</span>
           <span className={styles.attempt}>{attemptTemplate.replace("{attempt}", String(p.attemptOneIndexed))}</span>
+          {this.props.variant === "lifting" &&
+            !p.timedOut &&
+            p.secondsLeft > 0 &&
+            this.renderQuick(p.entry, lift, p.attemptOneIndexed)}
           <span className={styles.time}>
             {p.timedOut
               ? timedOutTemplate.replace("{weight}", this.attemptText(p.entry, lift, p.attemptOneIndexed))
@@ -153,6 +182,8 @@ const mapStateToProps = (state: GlobalState): StateProps => ({
 const mapDispatchToProps = (dispatch: Dispatch): DispatchProps => ({
   setTimedOutAttempt: (d: TimedOutDeclaration) =>
     dispatch(enterAttempt(d.entryId, d.lift, d.attemptOneIndexed, d.weightKg, true)),
+  declare: (entryId, lift, attemptOneIndexed, weightKg) =>
+    dispatch(enterAttempt(entryId, lift, attemptOneIndexed, weightKg)),
 });
 
 export default connect(mapStateToProps, mapDispatchToProps)(DeclarationClocks);

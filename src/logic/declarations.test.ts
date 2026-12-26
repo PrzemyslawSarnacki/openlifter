@@ -46,7 +46,7 @@ describe("declarations from phones", () => {
   it("accepts a valid next attempt", () => {
     const state = makeState(true);
     const result = checkPhoneDeclaration(state, anna(state), { lift: "M", attempt: 2, typed: 12.5, at: now() }, now());
-    expect(result).toEqual({ ok: true, storedKg: 12.5 });
+    expect(result).toEqual({ ok: true, storedKg: 12.5, needsApproval: false });
   });
 
   it("follows the same weight rules as the table", () => {
@@ -78,6 +78,13 @@ describe("declarations from phones", () => {
     });
   });
 
+  it("sends weights between the usual steps to the table for approval", () => {
+    const state = makeState(true);
+    // Plates go up by 1.25 kg, so 11.5 kg is "chipped".
+    const result = checkPhoneDeclaration(state, anna(state), { lift: "M", attempt: 2, typed: 11.5, at: now() }, now());
+    expect(result).toEqual({ ok: true, storedKg: 11.5, needsApproval: true });
+  });
+
   it("refuses once the declaration clock has run out", () => {
     const state = makeState(true);
     const later = now() + 61_000;
@@ -90,7 +97,7 @@ describe("declarations from phones", () => {
     let state = makeState(false);
     state = rootReducer(state, enterAttempt(0, "M", 1, BODYWEIGHT_ATTEMPT_KG));
     const result = checkPhoneDeclaration(state, anna(state), { lift: "M", attempt: 2, typed: 0, at: now() }, now());
-    expect(result).toEqual({ ok: true, storedKg: BODYWEIGHT_ATTEMPT_KG });
+    expect(result).toEqual({ ok: true, storedKg: BODYWEIGHT_ATTEMPT_KG, needsApproval: false });
   });
 
   it("suggests the next attempt: more after a good lift, the same after a miss", () => {

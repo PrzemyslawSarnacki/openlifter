@@ -2,6 +2,8 @@
 
 .pad {
   min-height: 100vh;
+  max-width: 680px;
+  margin: 0 auto;
   padding: 20px 16px 40px;
   background: #0f1115;
   color: #ffffff;
@@ -74,6 +76,7 @@
   font-size: 32px;
   font-weight: bold;
   text-align: center;
+  white-space: nowrap;
 }
 
 .unit {
@@ -82,14 +85,18 @@
 }
 
 .nudge {
-  width: 52px;
-  height: 52px;
+  width: 60px;
+  height: 60px;
   border: 0;
   border-radius: 8px;
   background: #30363d;
   color: #ffffff;
   font-size: 28px;
   touch-action: manipulation;
+
+  &:disabled {
+    opacity: 0.4;
+  }
 }
 
 .declare {
@@ -164,4 +171,60 @@
   .bad {
     background: #e5332a;
   }
+}
+
+// One-tap weights.
+.quick {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.quickButton {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 4px;
+  border: 2px solid #30363d;
+  border-radius: 10px;
+  background: #0f1115;
+  color: #ffffff;
+  touch-action: manipulation;
+
+  &:disabled {
+    opacity: 0.4;
+  }
+}
+
+.quickChosen {
+  border-color: #f2cc60;
+  background: #2b2611;
+}
+
+.quickLabel {
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.quickValue {
+  font-size: 14px;
+  color: #8b949e;
+}
+
+.queue {
+  margin-top: 6px;
+  font-size: 16px;
+  color: #c9d1d9;
+}
+
+.done {
+  float: right;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #30363d;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: bold;
 }

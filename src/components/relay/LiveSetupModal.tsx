@@ -37,6 +37,7 @@ import {
   DEFAULT_RELAY_CONFIG,
   loadRelayConfig,
   makeCode,
+  makeKioskLink,
   makeRefereeLink,
   makeViewerLink,
   normalizeDatabaseUrl,
@@ -238,6 +239,12 @@ class LiveSetupModal extends React.Component<Props, InternalState> {
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => this.setLifters(e.currentTarget.checked)}
         />
         <Form.Text className="text-muted">{getString("live.lifters-help", language)}</Form.Text>
+        {config.lifters && (
+          <div style={{ marginTop: 8 }}>
+            {link("kiosk", getString("live.kiosk", language), makeKioskLink(config))}
+            <Form.Text className="text-muted">{getString("live.kiosk-help", language)}</Form.Text>
+          </div>
+        )}
         {config.lifters && (
           <Button
             variant="outline-primary"

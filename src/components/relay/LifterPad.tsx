@@ -35,8 +35,9 @@ import {
 import { formatClock } from "../../logic/declarationClock";
 import { liftToAttemptFieldName, liftToStatusFieldName } from "../../logic/entry";
 import { getUpcomingLifters } from "../../logic/overlay";
-import { makeStateFromRelay, readLinkParams } from "../../logic/relay";
+import { LinkParams, makeStateFromRelay, readLinkParams } from "../../logic/relay";
 import { FollowerConnection, startFollower } from "../../logic/relayConnection";
+import { getAttemptsBefore, getFineStep, getQuickAttempts } from "../../logic/quickAttempts";
 import { attemptKg, isAttemptDeclared, isBeltLift, isBodyweightAttempt } from "../../logic/sport";
 import { getString, localizeLift } from "../../logic/strings";
 import { displayWeight, kg2lbs, string2number } from "../../logic/units";
@@ -54,7 +55,17 @@ interface DispatchProps {
   show: (state: GlobalState) => void;
 }
 
-type Props = StateProps & DispatchProps;
+interface OwnProps {
+  params?: LinkParams; // From the self-service tablet; otherwise from this page's link.
+  onDone?: () => void; // On the tablet: back to choosing a lifter.
+}
+
+type Props = OwnProps & StateProps & DispatchProps;
+
+// On the tablet, the page goes back to choosing a lifter after this long
+// without a tap, or this long after a declaration was accepted.
+const KIOSK_IDLE_MS = 60_000;
+const KIOSK_DONE_MS = 4_000;
 
 interface InternalState {
   received: boolean;
@@ -65,15 +76,18 @@ interface InternalState {
   sentAt: number | null;
   error: string;
   nowMs: number;
+  typing: boolean; // Typing an exact weight instead of using the buttons.
 }
 
 // How long to wait for the table before saying so.
 const ANSWER_WAIT_MS = 10_000;
 
 class LifterPad extends React.Component<Props, InternalState> {
-  params = readLinkParams(window.location.search, window.location.hash);
+  params = this.props.params ?? readLinkParams(window.location.search, window.location.hash);
   connection: FollowerConnection | null = null;
   ticker: number | undefined;
+  lastTapMs = Date.now();
+  doneTimer: number | undefined;
 
   constructor(props: Props) {
     super(props);
@@ -86,14 +100,18 @@ class LifterPad extends React.Component<Props, InternalState> {
       sentAt: null,
       error: "",
       nowMs: Date.now(),
+      typing: false,
     };
   }
 
   componentDidMount() {
     // A different link opened in this tab: start over with its keys.
-    window.addEventListener("hashchange", () => window.location.reload());
+    if (this.props.onDone === undefined) window.addEventListener("hashchange", () => window.location.reload());
     document.body.style.background = "#0f1115";
-    this.ticker = window.setInterval(() => this.setState({ nowMs: Date.now() }), 1000);
+    this.ticker = window.setInterval(() => {
+      this.setState({ nowMs: Date.now() });
+      if (this.props.onDone && Date.now() - this.lastTapMs > KIOSK_IDLE_MS) this.props.onDone();
+    }, 1000);
     const params = this.params;
     if (params === null || params.entryId === null || params.lifterKey === "") return;
     this.connection = startFollower(
@@ -112,7 +130,18 @@ class LifterPad extends React.Component<Props, InternalState> {
     );
   }
 
+  componentDidUpdate(_: Props, prev: InternalState) {
+    // On the tablet, an accepted declaration means the lifter is done.
+    const { reply, sentAt } = this.state;
+    const accepted = reply !== null && reply.ok && reply.at === sentAt;
+    const wasAccepted = prev.reply !== null && prev.reply.ok && prev.reply.at === prev.sentAt;
+    if (this.props.onDone && accepted && !wasAccepted) {
+      this.doneTimer = window.setTimeout(() => this.props.onDone?.(), KIOSK_DONE_MS);
+    }
+  }
+
   componentWillUnmount() {
+    window.clearTimeout(this.doneTimer);
     window.clearInterval(this.ticker);
     if (this.connection) this.connection.close();
   }
@@ -134,12 +163,6 @@ class LifterPad extends React.Component<Props, InternalState> {
     if (isBodyweightAttempt(storedKg)) return getString("lifter.bodyweight-short", this.props.state.language);
     const kg = attemptKg(storedKg);
     return displayWeight(this.props.state.meet.inKg ? kg : kg2lbs(kg), this.props.state.language);
-  }
-
-  step(): number {
-    const { meet } = this.props.state;
-    const kgStep = meet.sport === "streetlifting" ? 1.25 : 2.5;
-    return meet.inKg ? kgStep : kgStep * 2;
   }
 
   // The weight in the box: what the lifter typed for this attempt, or else
@@ -167,6 +190,9 @@ class LifterPad extends React.Component<Props, InternalState> {
     const language = this.props.state.language;
     const { sentAt, reply, nowMs } = this.state;
     if (sentAt === null) return null;
+    if (reply !== null && reply.at === sentAt && reply.reason === "declare.waiting-approval") {
+      return <div className={styles.waiting}>{getString("declare.waiting-approval", language)}</div>;
+    }
     if (reply !== null && reply.at === sentAt) {
       return reply.ok ? (
         <div className={styles.accepted}>{getString("lifter.accepted", language)}</div>
@@ -184,8 +210,9 @@ class LifterPad extends React.Component<Props, InternalState> {
   }
 
   renderNext(entry: Entry) {
-    const language = this.props.state.language;
-    const next = getNextDeclaration(this.props.state, entry, this.state.nowMs);
+    const { state } = this.props;
+    const language = state.language;
+    const next = getNextDeclaration(state, entry, this.state.nowMs);
     if (next === null) return <div className={styles.card}>{getString("lifter.all-done", language)}</div>;
     if (!this.state.allowed) {
       return <div className={styles.card}>{getString("declare.not-allowed", language)}</div>;
@@ -194,11 +221,17 @@ class LifterPad extends React.Component<Props, InternalState> {
     const key = `${next.lift}-${next.attempt}`;
     const typed = this.shownText(next);
     const setTyped = (text: string) => this.setState({ typed: text, typedFor: key });
-    const nudge = (by: number) => {
-      const value = string2number(typed.replace(",", "."));
-      setTyped(displayWeight(Math.max(0, (isNaN(value) ? next.suggested : value) + by), language));
-    };
+    const shownValue = string2number(typed.replace(",", "."));
+    const nudge = (by: number) =>
+      setTyped(displayWeight(Math.max(0, (isNaN(shownValue) ? next.suggested : shownValue) + by), language));
     const clockUp = next.secondsLeft !== null && next.secondsLeft <= 0;
+    const locked = next.onPlatform || clockUp;
+    const quick = getQuickAttempts(state.meet, entry, next.lift, next.attempt);
+    const belt = isBeltLift(next.lift);
+    const weightText = (value: number): string =>
+      belt && value === 0
+        ? getString("lifter.bodyweight-short", language)
+        : (belt ? "+" : "") + displayWeight(value, language) + " " + this.unit();
 
     return (
       <div className={styles.card}>
@@ -214,30 +247,79 @@ class LifterPad extends React.Component<Props, InternalState> {
               : getString("lifter.time-left", language).replace("{time}", formatClock(next.secondsLeft))}
           </div>
         )}
+
+        {quick.length > 0 && (
+          <div className={styles.quick}>
+            {quick.map((q) => (
+              <button
+                key={q.label + q.value}
+                type="button"
+                disabled={locked}
+                className={`${styles.quickButton} ${
+                  !isNaN(shownValue) && shownValue === q.value ? styles.quickChosen : ""
+                }`}
+                onClick={() => setTyped(displayWeight(q.value, language))}
+              >
+                <span className={styles.quickLabel}>{q.same ? getString("lifter.same", language) : q.label}</span>
+                <span className={styles.quickValue}>{displayWeight(q.value, language)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className={styles.weightRow}>
-          <button type="button" className={styles.nudge} onClick={() => nudge(-this.step())}>
+          <button
+            type="button"
+            className={styles.nudge}
+            disabled={locked}
+            onClick={() => nudge(-getFineStep(state.meet))}
+            aria-label={getString("lifter.less", language)}
+          >
             −
           </button>
-          <input
-            className={styles.weight}
-            inputMode="decimal"
-            value={typed}
-            onChange={(e) => setTyped(e.currentTarget.value)}
-            aria-label={getString("lifter.weight", language)}
-          />
-          <span className={styles.unit}>{this.unit()}</span>
-          <button type="button" className={styles.nudge} onClick={() => nudge(this.step())}>
+          {this.state.typing ? (
+            <input
+              className={styles.weight}
+              inputMode="decimal"
+              autoFocus
+              value={typed}
+              onChange={(e) => setTyped(e.currentTarget.value)}
+              onBlur={() => this.setState({ typing: false })}
+              aria-label={getString("lifter.weight", language)}
+            />
+          ) : (
+            <button
+              type="button"
+              className={styles.weight}
+              onClick={() => this.setState({ typing: true })}
+              title={getString("lifter.type-exact", language)}
+            >
+              {isNaN(shownValue) ? typed : weightText(shownValue)}
+            </button>
+          )}
+          <button
+            type="button"
+            className={styles.nudge}
+            disabled={locked}
+            onClick={() => nudge(getFineStep(state.meet))}
+            aria-label={getString("lifter.more", language)}
+          >
             +
           </button>
         </div>
-        {isBeltLift(next.lift) && <div className={styles.hint}>{getString("lifter.bodyweight-hint", language)}</div>}
+        <div className={styles.hint}>
+          {getString(belt ? "lifter.tap-to-type-belt" : "lifter.tap-to-type", language)}
+        </div>
         <button
           type="button"
           className={styles.declare}
-          disabled={next.onPlatform || clockUp || typed.trim() === ""}
+          disabled={locked || isNaN(shownValue) || typed.trim() === ""}
           onClick={() => this.declare(next)}
         >
-          {getString(next.declared ? "lifter.change" : "lifter.declare", language)}
+          {getString(next.declared ? "lifter.change-weight" : "lifter.declare-weight", language).replace(
+            "{weight}",
+            isNaN(shownValue) ? "" : weightText(shownValue),
+          )}
         </button>
         {next.onPlatform && <div className={styles.hint}>{getString("declare.on-platform", language)}</div>}
         {this.renderAnswer()}
@@ -263,12 +345,26 @@ class LifterPad extends React.Component<Props, InternalState> {
     if (entry === undefined) return <div className={styles.message}>{getString("live.bad-link", language)}</div>;
 
     const position = getUpcomingLifters(state).findIndex((u) => u.name === entry.name);
+    const attemptsBefore = position === -1 ? getAttemptsBefore(state, entry.id) : null;
     const positionIds: Array<TranslationId> = ["lifter.on-platform", "lifter.on-deck", "lifter.in-the-hole"];
 
     return (
-      <div className={styles.pad}>
+      <div className={styles.pad} onClickCapture={() => (this.lastTapMs = Date.now())}>
+        {this.props.onDone && (
+          <button type="button" className={styles.done} onClick={this.props.onDone}>
+            {getString("kiosk.done", language)}
+          </button>
+        )}
         <div className={styles.name}>{entry.name}</div>
-        {position !== -1 && <div className={styles.position}>{getString(positionIds[position], language)}</div>}
+        {position !== -1 ? (
+          <div className={styles.position}>{getString(positionIds[position], language)}</div>
+        ) : (
+          attemptsBefore !== null && (
+            <div className={styles.queue}>
+              {getString("lifter.attempts-before", language).replace("{count}", String(attemptsBefore))}
+            </div>
+          )
+        )}
         {this.renderNext(entry)}
         <table className={styles.attempts}>
           <tbody>
