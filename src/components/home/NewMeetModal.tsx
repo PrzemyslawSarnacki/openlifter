@@ -38,6 +38,7 @@ import { Dispatch } from "redux";
 interface OwnProps {
   show: boolean;
   close: () => void;
+  showExamples?: () => void; // Offers an example meet instead of an empty one.
 }
 
 interface StateProps {
@@ -83,6 +84,11 @@ class NewMeetModal extends React.Component<Props> {
           <Button onClick={this.props.close} variant="light">
             {getString("common.button-close", this.props.language)}
           </Button>
+          {this.props.showExamples && (
+            <Button onClick={this.props.showExamples} variant="outline-secondary">
+              {getString("examples.button", this.props.language)}
+            </Button>
+          )}
           <LinkContainer to="/meet-setup">
             <Button onClick={() => this.props.overwriteStore(this.props.language)} variant="primary">
               {getString("common.button-continue", this.props.language)}

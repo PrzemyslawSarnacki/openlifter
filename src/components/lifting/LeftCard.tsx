@@ -97,10 +97,12 @@ class LeftCard extends React.Component<Props> {
     const current = this.getBarLoadProps(this.props.currentEntryId, this.props.attemptOneIndexed);
     const next = this.getBarLoadProps(this.props.nextEntryId, this.props.nextAttemptOneIndexed);
 
-    // Show one decimal point, and omit it if possible.
+    // Show one decimal point, and omit it if possible. The meet's own unit
+    // shows its exact weight, so a 1.25kg step does not read as 1.2kg.
     const language = this.props.language;
-    const weightKgText = displayWeightOnePlace(current.weightKg, language);
-    const weightLbsText = displayWeightOnePlace(current.weightLbs, language);
+    const inKg = this.props.inKg;
+    const weightKgText = (inKg ? displayWeight : displayWeightOnePlace)(current.weightKg, language);
+    const weightLbsText = (inKg ? displayWeightOnePlace : displayWeight)(current.weightLbs, language);
 
     const barAndCollarsWeightKg = this.getBarAndCollarsWeightKg();
     const isBelt = isBeltLift(this.props.lifting.lift);

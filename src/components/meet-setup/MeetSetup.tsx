@@ -39,6 +39,9 @@ import WeightClassesSelect from "./WeightClassesSelect";
 import BarAndCollarsWeightKg from "./BarAndCollarsWeightKg";
 import Plates from "./Plates";
 import YesNoButton from "../common/YesNoButton";
+import ExampleMeetModal from "../home/ExampleMeetModal";
+import Alert from "react-bootstrap/Alert";
+import Button from "react-bootstrap/Button";
 import RulesPresets from "./RulesPresets";
 import RecordsSetup from "./RecordsSetup";
 
@@ -71,6 +74,7 @@ const MIN_INCREASE_CHOICES = [0, 0.5, 1, 1.25, 2.5, 5];
 
 interface StateProps {
   meet: MeetState;
+  lifters: number;
   language: Language;
 }
 
@@ -102,6 +106,7 @@ interface InternalState {
   // Incrementing the ticker can be used to force a re-render.
   // This is used to re-render things after the "Auto-Fill" button is pressed.
   ticker: number;
+  showExamples: boolean;
 }
 
 class MeetSetup extends React.Component<Props, InternalState> {
@@ -110,6 +115,7 @@ class MeetSetup extends React.Component<Props, InternalState> {
 
     this.state = {
       ticker: 0,
+      showExamples: false,
     };
   }
 
@@ -192,6 +198,15 @@ class MeetSetup extends React.Component<Props, InternalState> {
 
     return (
       <Container>
+        {this.props.lifters === 0 && (
+          <Alert variant="info" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <span style={{ flex: "1 1 auto" }}>{getString("examples.setup-hint", language)}</span>
+            <Button variant="outline-primary" size="sm" onClick={() => this.setState({ showExamples: true })}>
+              {getString("examples.button", language)}
+            </Button>
+          </Alert>
+        )}
+        <ExampleMeetModal show={this.state.showExamples} close={() => this.setState({ showExamples: false })} />
         <Row>
           <Col md={4}>
             <Card>
@@ -531,6 +546,7 @@ class MeetSetup extends React.Component<Props, InternalState> {
 
 const mapStateToProps = (state: GlobalState): StateProps => ({
   meet: state.meet,
+  lifters: state.registration.entries.length,
   language: state.language,
 });
 

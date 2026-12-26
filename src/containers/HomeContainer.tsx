@@ -40,7 +40,7 @@ import ErrorModal from "../components/ErrorModal";
 import { getString } from "../logic/strings";
 
 import { stateVersion, releaseVersion, releaseDate } from "../versions";
-import { makeExampleMeet } from "../logic/exampleMeet";
+import ExampleMeetModal from "../components/home/ExampleMeetModal";
 
 import styles from "../components/common/ContentArea.module.scss";
 
@@ -60,6 +60,7 @@ interface DispatchProps {
 
 interface InternalState {
   showNewMeetModal: boolean;
+  showExamples: boolean;
   // Controls the ErrorModal popup. Shown when error !== "".
   error: string;
 }
@@ -80,7 +81,7 @@ class HomeContainer extends React.Component<Props, InternalState> {
     this.handleSaveClick = this.handleSaveClick.bind(this);
     this.renderContinueButton = this.renderContinueButton.bind(this);
 
-    this.state = { showNewMeetModal: false, error: "" };
+    this.state = { showNewMeetModal: false, showExamples: false, error: "" };
   }
 
   // The file input is hidden, and we want to use a button to activate it.
@@ -148,11 +149,8 @@ class HomeContainer extends React.Component<Props, InternalState> {
     reader.readAsText(selectedFile);
   };
 
-  // Loads a made-up streetlifting meet to try things with.
-  handleExampleClick = () => {
-    const language = this.props.redux.language;
-    if (this.props.redux.meet.name && !window.confirm(getString("home.example-confirm", language))) return;
-    this.props.overwriteStore(makeExampleMeet(language));
+  showExamples = () => {
+    this.setState({ showNewMeetModal: false, showExamples: true });
   };
 
   handleSaveClick = () => {
@@ -224,7 +222,12 @@ class HomeContainer extends React.Component<Props, InternalState> {
 
     return (
       <Card style={centerConsole} className={styles.contentArea}>
-        <NewMeetModal show={this.state.showNewMeetModal} close={this.closeConfirmModal} />
+        <NewMeetModal
+          show={this.state.showNewMeetModal}
+          close={this.closeConfirmModal}
+          showExamples={this.showExamples}
+        />
+        <ExampleMeetModal show={this.state.showExamples} close={() => this.setState({ showExamples: false })} />
         <ErrorModal
           error={this.state.error}
           title={getString("home.error-load-popup-title", language)}
@@ -272,8 +275,8 @@ class HomeContainer extends React.Component<Props, InternalState> {
                     <FormattedMessage id="home.button-save-tofile" defaultMessage="Save to File" />
                   </Button>
                   <BackupControls style={buttonMargin} />
-                  <Button variant="outline-secondary" block onClick={this.handleExampleClick} style={buttonMargin}>
-                    <FormattedMessage id="home.button-example" defaultMessage="Try the Example Meet" />
+                  <Button variant="outline-secondary" block onClick={this.showExamples} style={buttonMargin}>
+                    {getString("examples.button", language)}
                   </Button>
                 </div>
               </Col>

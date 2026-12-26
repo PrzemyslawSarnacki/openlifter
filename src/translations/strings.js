@@ -637,7 +637,23 @@ strings = strings.concat([
 
 // Strings added for streetlifting support.
 strings = strings.concat([
-  { id: "home.example-confirm", defaultMessage: "Replace the meet you have open with the example meet? Save it to a file first if you want to keep it." },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "examples.meet-name", defaultMessage: "Example {sport} Meet ({events})" },
+  { id: "examples.title", defaultMessage: "Example Meets" },
+  { id: "examples.intro", defaultMessage: "Load a made-up meet to practice with or to show others. Its lifters are registered and weighed in with openers entered, so you can start lifting right away." },
+  { id: "examples.sport", defaultMessage: "Sport" },
+  { id: "examples.event", defaultMessage: "Events" },
+  { id: "examples.mixed", defaultMessage: "Several events at once: {events}" },
+  { id: "examples.units", defaultMessage: "Units" },
+  { id: "examples.lomza", defaultMessage: "Łomża Street Power" },
+  { id: "examples.lomza-help", defaultMessage: "A local streetlifting meet: MPDS, men -75/-85/+85, women -63/+63, a 3-minute declaration clock." },
+  { id: "examples.replace-warning", defaultMessage: "This replaces the meet you have open. Save it to a file first if you want to keep it." },
+  { id: "examples.load", defaultMessage: "Load Example" },
+  { id: "examples.button", defaultMessage: "Example Meets" },
+  { id: "examples.setup-hint", defaultMessage: "Not sure where to start? Load an example meet and change it to suit you." },
 ]);
 
 /* eslint-enable */
