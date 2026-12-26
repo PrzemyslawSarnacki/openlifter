@@ -37,6 +37,9 @@ import LiftingTable from "./LiftingTable";
 import WeighinsView from "../weighins/WeighinsView";
 
 import ColumnWidth from "./ColumnWidth";
+import PhoneLifting from "./PhoneLifting";
+import { getLayoutChoice, isNarrowScreen, setLayoutChoice, usePhoneLayout } from "../../logic/phoneLayout";
+import { KeepScreenOn } from "../../logic/wakeLock";
 
 import { getString } from "../../logic/strings";
 
@@ -55,7 +58,7 @@ interface StateProps {
   language: Language;
 }
 
-type Props = StateProps;
+type Props = StateProps & { phone: boolean };
 
 interface InternalState {
   // If true, the LiftingTable is replaced with the Weighins page.
@@ -82,6 +85,10 @@ class LiftingView extends React.Component<Props, InternalState> {
   render() {
     const now = getLiftingOrder(this.props.entriesInFlight, this.props.lifting);
 
+    if (this.props.phone) {
+      return <PhoneLifting now={now} flightsOnPlatform={this.props.flightsOnPlatform} />;
+    }
+
     let rightElement = null;
     if (this.state.replaceTableWithWeighins === false) {
       rightElement = (
@@ -99,8 +106,14 @@ class LiftingView extends React.Component<Props, InternalState> {
 
     return (
       <div>
+        <KeepScreenOn />
         <Card style={{ margin: "12px 20px" }}>
           <Card.Body>
+            {isNarrowScreen() && getLayoutChoice() === "full" && (
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setLayoutChoice("auto")}>
+                {getString("phone.use-phone-layout", this.props.language)}
+              </button>
+            )}
             <div style={{ width: "160px" }}>
               <ColumnWidth
                 label={getString("lifting.division-column-width-label", this.props.language)}
@@ -182,4 +195,9 @@ const mapStateToProps = (state: GlobalState): StateProps => {
   };
 };
 
-export default connect(mapStateToProps)(LiftingView);
+const ConnectedLiftingView = connect(mapStateToProps)(LiftingView);
+
+// Chooses between the phone layout and the full one.
+const LiftingPage: React.FC = () => <ConnectedLiftingView phone={usePhoneLayout()} />;
+
+export default LiftingPage;

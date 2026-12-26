@@ -26,6 +26,8 @@ import { Dispatch } from "redux";
 
 import StreamOverlay from "../overlay/StreamOverlay";
 import AnnounceScreen from "../overlay/AnnounceScreen";
+import LightsScreen from "../overlay/LightsScreen";
+import SpectatorScreen from "../overlay/SpectatorScreen";
 import ByDivision from "../results/ByDivision";
 import MeetHeader from "../print/MeetHeader";
 import { overwriteStore } from "../../actions/globalActions";
@@ -89,6 +91,10 @@ class LiveViewer extends React.Component<Props, { received: boolean; error: stri
     switch (this.params.view) {
       case "announce":
         return <AnnounceScreen followSavedMeet={false} />;
+      case "lights":
+        return <LightsScreen followSavedMeet={false} />;
+      case "spectators":
+        return <SpectatorScreen followSavedMeet={false} />;
       case "results":
         return (
           <div style={{ padding: "16px 24px", background: "#ffffff" }}>

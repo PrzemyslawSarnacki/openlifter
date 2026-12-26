@@ -695,6 +695,37 @@ strings = strings.concat([
   { id: "referee.not-listening", defaultMessage: "The scoring table isn't taking decisions from phones. Ask it to set Referee lights to Referees' phones in Live & Referees." },
 ]);
 
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "phone.lift-done", defaultMessage: "No attempts left in this lift." },
+  { id: "phone.attempt-of", defaultMessage: "{lift}, attempt {attempt}" },
+  { id: "phone.weight", defaultMessage: "Weight" },
+  { id: "phone.save-weight", defaultMessage: "Save Weight" },
+  { id: "phone.put-up", defaultMessage: "Put on the Platform" },
+  { id: "phone.screen-on", defaultMessage: "Screen stays on" },
+  { id: "phone.screen-may-lock", defaultMessage: "The screen may lock: turn off auto-lock" },
+  { id: "phone.nobody-up", defaultMessage: "Nobody is up" },
+  { id: "phone.order", defaultMessage: "Lifting Order" },
+  { id: "phone.order-hint", defaultMessage: "Tap a lifter to change their next attempt." },
+  { id: "phone.show-table", defaultMessage: "Full Table" },
+  { id: "phone.hide-table", defaultMessage: "Hide Table" },
+  { id: "phone.session", defaultMessage: "Day, Flight & Live" },
+  { id: "phone.use-full-layout", defaultMessage: "Use the full layout on this device" },
+  { id: "phone.use-phone-layout", defaultMessage: "Use the phone layout" },
+]);
+
+// Strings added for streetlifting support.
+strings = strings.concat([
+  { id: "lights.title", defaultMessage: "Lights Screen" },
+  { id: "spectators.title", defaultMessage: "Spectators' Screen" },
+  { id: "spectators.total", defaultMessage: "Total" },
+  { id: "spectators.place", defaultMessage: "Place" },
+  { id: "spectators.up-next", defaultMessage: "Up next" },
+  { id: "spectators.standings", defaultMessage: "Standings" },
+  { id: "lifting.button-spectator-screen", defaultMessage: "Spectators' Screen" },
+  { id: "lifting.button-lights-screen", defaultMessage: "Lights Screen" },
+]);
+
 /* eslint-enable */
 
 exports.strings = strings;

@@ -42,6 +42,8 @@ import DebugContainer from "./DebugContainer";
 import AboutContainer from "./AboutContainer";
 import StreamOverlay from "../components/overlay/StreamOverlay";
 import AnnounceScreen from "../components/overlay/AnnounceScreen";
+import LightsScreen from "../components/overlay/LightsScreen";
+import SpectatorScreen from "../components/overlay/SpectatorScreen";
 import PrintResults from "../components/print/PrintResults";
 import Certificates from "../components/print/Certificates";
 import ShareCards from "../components/print/ShareCards";
@@ -64,6 +66,10 @@ class RootContainer extends React.Component {
         return <StreamOverlay />;
       case "announce":
         return <AnnounceScreen />;
+      case "lights":
+        return <LightsScreen />;
+      case "spectators":
+        return <SpectatorScreen />;
       case "print-results":
         return <PrintResults />;
       case "certificates":

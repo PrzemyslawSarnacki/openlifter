@@ -102,6 +102,8 @@ describe("public relay links", () => {
       publicKey: config.signing.publicKey,
       view: "announce",
     });
+    expect(read(makeViewerLink(config, "spectators"))).toMatchObject({ view: "spectators" });
+    expect(read(makeViewerLink(config, "lights"))).toMatchObject({ view: "lights" });
     expect(read(makeRefereeLink(config, "right"))).toMatchObject({ refereeKey: config.refereeKey, seat: "right" });
     expect(read(makeLifterLink(config, 7, "k".repeat(22)))).toMatchObject({ entryId: 7, lifterKey: "k".repeat(22) });
     // Lifter links fit in a QR code that phones read easily.

@@ -31,6 +31,8 @@ export const BACKUP_INTERVAL_MS = 2 * 60 * 1000;
 // How long without a saved copy before reminding, where files can't be
 // written automatically.
 export const REMIND_AFTER_MS = 30 * 60 * 1000;
+// On a phone, which is easier to lose or break.
+export const PHONE_REMIND_AFTER_MS = 10 * 60 * 1000;
 
 // Browsers keep about 5 MB per site; warn well before the meet fills it.
 export const STORAGE_WARN_BYTES = 4 * 1024 * 1024;

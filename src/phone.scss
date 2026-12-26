@@ -1,0 +1,76 @@
+// vim: set ts=2 sts=2 sw=2 et:
+//
+// This file is part of OpenLifter, simple Powerlifting meet software.
+// Copyright (C) 2019 The OpenPowerlifting Project.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+// Small screens: tables of lifters become one card per lifter, and fields
+// are large enough that phones don't zoom in when they are tapped.
+
+@media (max-width: 767px) {
+  .phone-cards {
+    table,
+    tbody,
+    td {
+      display: block;
+      width: 100%;
+    }
+
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border: 1px solid #dee2e6;
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    td {
+      padding: 0 !important;
+      border: 0 !important;
+    }
+
+    td::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 12px;
+      color: #6c757d;
+    }
+
+    // The lifter's name heads the card.
+    td:nth-child(3) {
+      order: -1;
+      grid-column: 1 / -1;
+      font-size: 18px;
+      font-weight: bold;
+    }
+
+    td:nth-child(3)::before {
+      display: none;
+    }
+  }
+
+  input.form-control,
+  select.form-control,
+  textarea.form-control {
+    font-size: 16px;
+  }
+}

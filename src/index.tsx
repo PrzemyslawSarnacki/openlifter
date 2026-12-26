@@ -26,6 +26,7 @@ import { getDisplayWindow } from "./logic/displayWindows";
 
 import "./bootstrap-custom/bootstrap.scss";
 import "react-datepicker/dist/react-datepicker.css";
+import "./phone.scss";
 
 const rootElement = document.getElementById("root");
 if (rootElement !== null) {

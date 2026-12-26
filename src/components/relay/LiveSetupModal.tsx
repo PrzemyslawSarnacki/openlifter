@@ -222,6 +222,8 @@ class LiveSetupModal extends React.Component<Props, InternalState> {
         <h6>{getString("live.viewer-links", language)}</h6>
         {link("overlay", getString("live.view-overlay", language), makeViewerLink(config, "overlay"))}
         {link("announce", getString("announce.title", language), makeViewerLink(config, "announce"))}
+        {link("spectators", getString("spectators.title", language), makeViewerLink(config, "spectators"))}
+        {link("lights", getString("lights.title", language), makeViewerLink(config, "lights"))}
         {link("results", getString("live.view-results", language), makeViewerLink(config, "results"))}
         <h6 style={{ marginTop: 12 }}>{getString("live.referee-links", language)}</h6>
         {this.props.refereeInput !== "relay" && (

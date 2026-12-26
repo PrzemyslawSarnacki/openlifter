@@ -35,12 +35,14 @@ import {
   getLastManualSaveMs,
   getSavedMeetBytes,
   noteManualSave,
+  PHONE_REMIND_AFTER_MS,
   REMIND_AFTER_MS,
   serializeMeet,
   STORAGE_WARN_BYTES,
   subscribeBackup,
   writeBackup,
 } from "../logic/backup";
+import { isPhoneLayout } from "../logic/phoneLayout";
 import { getString } from "../logic/strings";
 
 import { GlobalState } from "../types/stateTypes";
@@ -62,6 +64,29 @@ export const meetFileName = (state: GlobalState): string => {
   let name = state.meet.name;
   if (name === "") name = getString("common.unnamed-filename", state.language);
   return name.replace(/ /g, "-") + ".openlifter";
+};
+
+// Saves a copy of the meet to a file. A phone offers its share sheet, so the
+// copy can go to Files, Drive or a message, as downloads are hard to find there.
+export const saveMeetCopy = async (state: GlobalState): Promise<void> => {
+  const name = meetFileName(state);
+  const text = serializeMeet(state);
+  const nav = navigator as any;
+  if (isPhoneLayout() && typeof nav.share === "function" && typeof nav.canShare === "function") {
+    try {
+      const file = new File([text], name, { type: "application/json" });
+      if (nav.canShare({ files: [file] })) {
+        await nav.share({ files: [file], title: name });
+        noteManualSave();
+        return;
+      }
+    } catch (e) {
+      // Cancelled, or sharing refused: a plain download below still works.
+      if (e instanceof Error && e.name === "AbortError") return;
+    }
+  }
+  saveAs(new Blob([text], { type: "application/json;charset=utf-8" }), name);
+  noteManualSave();
 };
 
 class BackupBanner extends React.Component<StateProps, InternalState> {
@@ -88,10 +113,8 @@ class BackupBanner extends React.Component<StateProps, InternalState> {
     this.setState({ nowMs: Date.now() });
   };
 
-  handleSaveCopy = () => {
-    const blob = new Blob([serializeMeet(this.props.state)], { type: "application/json;charset=utf-8" });
-    saveAs(blob, meetFileName(this.props.state));
-    noteManualSave();
+  handleSaveCopy = async () => {
+    await saveMeetCopy(this.props.state);
     this.setState({ nowMs: Date.now() });
   };
 
@@ -123,7 +146,9 @@ class BackupBanner extends React.Component<StateProps, InternalState> {
     if (hasMeet && !canBackUpAutomatically() && backup.fileName === null) {
       // Counting from the last save, or from when OpenLifter was opened.
       const lastSave = Math.max(getLastManualSaveMs() ?? 0, this.state.dismissedReminderMs, SESSION_START_MS);
-      if (this.state.nowMs - lastSave > REMIND_AFTER_MS) {
+      // A phone is easier to lose or break than a laptop: remind more often.
+      const remindAfter = isPhoneLayout() ? PHONE_REMIND_AFTER_MS : REMIND_AFTER_MS;
+      if (this.state.nowMs - lastSave > remindAfter) {
         return (
           <Alert
             variant="secondary"

@@ -415,7 +415,7 @@ export const RECOMMENDED_RULES = `{
 
 // --- Links -----------------------------------------------------------------
 
-export type LiveView = "overlay" | "announce" | "results";
+export type LiveView = "overlay" | "announce" | "results" | "lights" | "spectators";
 
 const appBaseUrl = (): string => {
   const base = process.env.REACT_APP_ROUTER_BASENAME || "/";
@@ -496,7 +496,7 @@ export const readLinkParams = (search: string, hash = ""): LinkParams | null => 
   const common = {
     refereeKey: KEY.test(get("key")) ? get("key") : "",
     seat: SEATS.find((s) => s === seat) ?? null,
-    view: (view === "announce" || view === "results" ? view : "overlay") as LiveView,
+    view: (["announce", "results", "lights", "spectators"].includes(view ?? "") ? view : "overlay") as LiveView,
     entryId: /^[0-9]{1,9}$/.test(entryId) ? Number(entryId) : null,
     lifterKey: KEY.test(get("l")) ? get("l") : "",
     lifterSecret: KEY.test(get("ls")) ? get("ls") : "",

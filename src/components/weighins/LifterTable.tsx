@@ -44,6 +44,26 @@ interface StateProps {
 type Props = OwnProps & StateProps;
 
 class LifterTable extends React.Component<Props> {
+  wrapper = React.createRef<HTMLDivElement>();
+
+  componentDidMount() {
+    this.labelCells();
+  }
+
+  componentDidUpdate() {
+    this.labelCells();
+  }
+
+  // On a phone each row shows as a card, with each field under its heading.
+  labelCells = () => {
+    const table = this.wrapper.current;
+    if (table === null) return;
+    const headings = Array.from(table.querySelectorAll("thead th")).map((th) => th.textContent ?? "");
+    table.querySelectorAll("tbody tr").forEach((row) => {
+      Array.from(row.children).forEach((cell, i) => cell.setAttribute("data-label", headings[i] ?? ""));
+    });
+  };
+
   constructor(props: Props) {
     super(props);
     this.renderRows = this.renderRows.bind(this);
@@ -150,10 +170,12 @@ class LifterTable extends React.Component<Props> {
 
   render() {
     return (
-      <Table hover size="sm" style={{ margin: "0px" }}>
-        <thead>{this.renderHeader()}</thead>
-        <tbody>{this.renderRows()}</tbody>
-      </Table>
+      <div ref={this.wrapper} className={this.props.inLiftingPage ? undefined : "phone-cards"}>
+        <Table hover size="sm" style={{ margin: "0px" }}>
+          <thead>{this.renderHeader()}</thead>
+          <tbody>{this.renderRows()}</tbody>
+        </Table>
+      </div>
     );
   }
 }

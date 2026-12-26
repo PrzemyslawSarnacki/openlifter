@@ -1,0 +1,248 @@
+// A dark screen readable from the back of a room: sized by the screen, not
+// by pixels, so it fills a TV or a projector alike.
+
+.page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5vh;
+  padding: 3vh 3vw;
+  overflow: hidden;
+  background: #0f1115;
+  color: #ffffff;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  user-select: none;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  gap: 2vw;
+  font-size: 2.8vh;
+  color: #8b949e;
+}
+
+.meetName {
+  color: #f2cc60;
+  font-weight: bold;
+}
+
+.nobody {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 5vh;
+  color: #8b949e;
+}
+
+.main {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 3vw;
+  min-height: 0;
+}
+
+.lifter {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.name {
+  font-size: 8vh;
+  font-weight: bold;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.details {
+  font-size: 3vh;
+  color: #8b949e;
+}
+
+.liftLine {
+  margin-top: 1.5vh;
+  font-size: 3.5vh;
+  color: #c9d1d9;
+}
+
+.weight {
+  font-size: 15vh;
+  font-weight: bold;
+  line-height: 1.05;
+  color: #f2cc60;
+}
+
+.attempts {
+  display: flex;
+  gap: 1vw;
+  margin-top: 1.5vh;
+}
+
+.attempt {
+  min-width: 11vw;
+  padding: 0.8vh 1vw;
+  border: 0.4vh solid #30363d;
+  border-radius: 1vh;
+  font-size: 3.5vh;
+  font-weight: bold;
+  text-align: center;
+  color: #8b949e;
+}
+
+.attemptCurrent {
+  border-color: #f2cc60;
+  color: #ffffff;
+}
+
+// After .attemptCurrent, so a judged attempt shows its own colours.
+.attemptGood {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #111111;
+}
+
+.attemptBad {
+  background: #e5332a;
+  border-color: #e5332a;
+  color: #ffffff;
+  text-decoration: line-through;
+}
+
+.standing {
+  display: flex;
+  gap: 3vw;
+  margin-top: 1.5vh;
+  font-size: 3.2vh;
+  color: #c9d1d9;
+
+  strong {
+    color: #ffffff;
+  }
+}
+
+.record {
+  display: inline-block;
+  margin-top: 1.5vh;
+  padding: 0.6vh 1.2vw;
+  border-radius: 1vh;
+  background: #8957e5;
+  font-size: 3vh;
+  font-weight: bold;
+}
+
+.lightsArea {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2vh;
+}
+
+.lights {
+  display: flex;
+  gap: 1.8vw;
+}
+
+.light {
+  width: min(10vw, 20vh);
+  height: min(10vw, 20vh);
+  border-radius: 50%;
+  border: 0.6vh solid #2a2a2a;
+  background: #111111;
+}
+
+.waiting {
+  border-color: #2a2a2a;
+}
+
+.decided {
+  border-color: #f2cc60;
+}
+
+.good {
+  background: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 0 4vmin rgba(255, 255, 255, 0.7);
+}
+
+.bad {
+  background: #e5332a;
+  border-color: #e5332a;
+  box-shadow: 0 0 4vmin rgba(229, 51, 42, 0.7);
+}
+
+.verdict {
+  min-height: 6vh;
+  font-size: 5vh;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.verdictGood {
+  color: #ffffff;
+}
+
+.verdictBad {
+  color: #e5332a;
+}
+
+.bottom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2vw;
+  height: 36vh;
+}
+
+.panel {
+  overflow: hidden;
+  padding: 1.5vh 1.5vw;
+  border-radius: 1.2vh;
+  background: #161b22;
+
+  h2 {
+    margin: 0 0 1vh;
+    font-size: 2.6vh;
+    font-weight: bold;
+    color: #8b949e;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+}
+
+.nextRow,
+.standingRow {
+  display: flex;
+  align-items: baseline;
+  gap: 1.5vw;
+  padding: 0.5vh 0;
+  font-size: 3vh;
+}
+
+.nextName {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.standingCurrent {
+  color: #f2cc60;
+}
+
+.place {
+  width: 3vw;
+  color: #8b949e;
+}
+
+.muted {
+  color: #8b949e;
+}
+
+.clocks {
+  margin-top: 1vh;
+}

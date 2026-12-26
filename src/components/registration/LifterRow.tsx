@@ -356,7 +356,7 @@ class LifterRow extends React.Component<Props, InternalState> {
           <Container style={gridStyle}>
             <Row>
               {/* Day */}
-              <Col md={1}>
+              <Col xs={6} md={1}>
                 <Form.Group>
                   <Form.Label>
                     <FormattedMessage id="registration.day-label" defaultMessage="Day" />
@@ -373,7 +373,7 @@ class LifterRow extends React.Component<Props, InternalState> {
               </Col>
 
               {/* Platform */}
-              <Col md={1}>
+              <Col xs={6} md={1}>
                 <Form.Group>
                   <Form.Label>
                     <FormattedMessage id="registration.platform-label" defaultMessage="Platform" />
@@ -390,7 +390,7 @@ class LifterRow extends React.Component<Props, InternalState> {
               </Col>
 
               {/* Flight */}
-              <Col md={1}>
+              <Col xs={6} md={1}>
                 <Form.Group>
                   <Form.Label>
                     <FormattedMessage id="registration.flight-label" defaultMessage="Flight" />
@@ -422,7 +422,7 @@ class LifterRow extends React.Component<Props, InternalState> {
               </Col>
 
               {/* Sex */}
-              <Col md={1}>
+              <Col xs={6} md={1}>
                 <Form.Group>
                   <Form.Label>
                     <FormattedMessage id="registration.sex-label" defaultMessage="Sex" />
@@ -441,7 +441,7 @@ class LifterRow extends React.Component<Props, InternalState> {
               </Col>
 
               {/* Equipment: streetlifting has no equipment categories. */}
-              <Col md={2}>
+              <Col xs={6} md={2}>
                 {this.props.meet.sport === "powerlifting" && (
                   <Form.Group>
                     <Form.Label>
@@ -483,7 +483,7 @@ class LifterRow extends React.Component<Props, InternalState> {
               </Col>
 
               {/* Events */}
-              <Col md={2}>
+              <Col xs={6} md={2}>
                 <Form.Group>
                   <Form.Label>
                     <FormattedMessage id="registration.events-label" defaultMessage="Events" />
@@ -505,7 +505,7 @@ class LifterRow extends React.Component<Props, InternalState> {
           <Container style={gridStyle}>
             <Row>
               {/* Date of Birth */}
-              <Col md={2}>
+              <Col xs={6} md={2}>
                 <Form.Group>
                   <Form.Label>
                     <FormattedMessage id="registration.birthdate-label" defaultMessage="Date of Birth" />
@@ -520,7 +520,7 @@ class LifterRow extends React.Component<Props, InternalState> {
               </Col>
 
               {/* Age */}
-              <Col md={1}>
+              <Col xs={6} md={1}>
                 <Form.Group>
                   <Form.Label>{getString("common.age", language)}</Form.Label>
                   <ValidatedInput
@@ -533,7 +533,7 @@ class LifterRow extends React.Component<Props, InternalState> {
               </Col>
 
               {/* Member ID */}
-              <Col md={2}>
+              <Col xs={6} md={2}>
                 <Form.Group>
                   <Form.Label>
                     <FormattedMessage id="registration.member-id-label" defaultMessage="Member ID" />
@@ -548,7 +548,7 @@ class LifterRow extends React.Component<Props, InternalState> {
               </Col>
 
               {/* Country */}
-              <Col md={2}>
+              <Col xs={6} md={2}>
                 <Form.Group>
                   <Form.Label>{stringCountry}</Form.Label>
                   <ValidatedInput
@@ -561,7 +561,7 @@ class LifterRow extends React.Component<Props, InternalState> {
               </Col>
 
               {/* State */}
-              <Col md={1}>
+              <Col xs={6} md={1}>
                 <Form.Group>
                   <Form.Label>{stringState}</Form.Label>
                   <ValidatedInput
@@ -574,7 +574,7 @@ class LifterRow extends React.Component<Props, InternalState> {
               </Col>
 
               {/* Lot Number */}
-              <Col md={1}>
+              <Col xs={6} md={1}>
                 <Form.Group>
                   <Form.Label>
                     <FormattedMessage id="registration.lot-label" defaultMessage="Lot #" />
@@ -589,7 +589,7 @@ class LifterRow extends React.Component<Props, InternalState> {
               </Col>
 
               {/* Guest */}
-              <Col md={1}>
+              <Col xs={6} md={1}>
                 <Form.Group>
                   <Form.Label>
                     <FormattedMessage id="registration.guest-label" defaultMessage="Guest" />
@@ -607,7 +607,7 @@ class LifterRow extends React.Component<Props, InternalState> {
               </Col>
 
               {/* Team */}
-              <Col md={2}>
+              <Col xs={6} md={2}>
                 <Form.Group>
                   <Form.Label>
                     <FormattedMessage id="registration.team-label" defaultMessage="Team" />
@@ -621,7 +621,7 @@ class LifterRow extends React.Component<Props, InternalState> {
           <Container style={gridStyle}>
             <Row>
               {/* Notes */}
-              <Col md={2}>
+              <Col xs={6} md={2}>
                 <Form.Group>
                   <Form.Label>
                     <FormattedMessage id="registration.instagram-label" defaultMessage="Instagram" />

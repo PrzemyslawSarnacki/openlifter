@@ -170,7 +170,7 @@ class ByDivision extends React.Component<Props> {
       <Card key={key} style={{ marginTop: "17px" }}>
         <Card.Header>{division}</Card.Header>
         <Card.Body>
-          <Table hover size="sm">
+          <Table responsive hover size="sm">
             <thead>
               <tr>
                 <th>{getString("lifting.column-place", language)}</th>

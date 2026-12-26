@@ -106,3 +106,24 @@ button.noLift:hover {
 select.selector {
   width: 110px;
 }
+
+// On a phone: a block in the page, with one selector per row.
+div.phoneFooter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+div.phoneSelectors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+
+  select.selector {
+    width: 100%;
+  }
+}
+
+div.rightControls[hidden] {
+  display: none;
+}

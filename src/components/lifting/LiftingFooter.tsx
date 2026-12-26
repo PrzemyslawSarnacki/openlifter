@@ -57,6 +57,9 @@ interface OwnProps {
   currentEntryId: number | null;
   flightsOnPlatform: ReadonlyArray<Flight>;
   toggleReplaceTableWithWeighins: () => void;
+  // On a phone: only the selectors and Live & Referees, stacked, as the
+  // decision buttons have their own place there.
+  phone?: boolean;
 }
 
 interface StateProps {
@@ -292,6 +295,11 @@ class LiftingFooter extends React.Component<Props, { showLiveSetup: boolean; con
   // Opens the warm-up room screen, to put on a second monitor or TV.
   openAnnounceScreen = () => openDisplayWindow("announce", "width=1280,height=720");
 
+  // Opens the spectators' screen and the lights screen, for monitors or TVs
+  // by the platform.
+  openSpectatorScreen = () => openDisplayWindow("spectators", "width=1280,height=720");
+  openLightsScreen = () => openDisplayWindow("lights", "width=960,height=540");
+
   // Check whether "document.fullscreenElement" exists, including prefixes.
   hasFullscreenElement = (): boolean => {
     const doc: any = document;
@@ -423,11 +431,12 @@ class LiftingFooter extends React.Component<Props, { showLiveSetup: boolean; con
     }
 
     const currentEntryId = this.props.currentEntryId === null ? undefined : this.props.currentEntryId.toString();
+    const phone = this.props.phone === true;
 
     return (
-      <div className={styles.footer}>
+      <div className={phone ? styles.phoneFooter : styles.footer}>
         <LiveSetupModal show={this.state.showLiveSetup} close={() => this.setState({ showLiveSetup: false })} />
-        <div className={styles.leftControls}>
+        <div className={phone ? styles.phoneSelectors : styles.leftControls}>
           <Form.Control
             as="select"
             value={this.props.lifting.day.toString()}
@@ -479,7 +488,13 @@ class LiftingFooter extends React.Component<Props, { showLiveSetup: boolean; con
           </Form.Control>
         </div>
 
-        <div className={styles.rightControls}>
+        {phone && (
+          <Button variant="outline-secondary" onClick={() => this.setState({ showLiveSetup: true })}>
+            {getString("lifting.button-live", language)}
+          </Button>
+        )}
+
+        <div className={styles.rightControls} hidden={phone}>
           <ButtonGroup>
             <Button
               variant="outline-danger"
@@ -507,6 +522,12 @@ class LiftingFooter extends React.Component<Props, { showLiveSetup: boolean; con
             </Button>
             <Button variant="outline-secondary" onClick={this.openAnnounceScreen}>
               <FormattedMessage id="lifting.button-announce-screen" defaultMessage="Warm-up Screen" />
+            </Button>
+            <Button variant="outline-secondary" onClick={this.openSpectatorScreen}>
+              {getString("lifting.button-spectator-screen", this.props.language)}
+            </Button>
+            <Button variant="outline-secondary" onClick={this.openLightsScreen}>
+              {getString("lifting.button-lights-screen", this.props.language)}
             </Button>
             <Button variant="outline-secondary" onClick={() => this.setState({ showLiveSetup: true })}>
               <FormattedMessage id="lifting.button-live" defaultMessage="Live & Referees" />

@@ -1,0 +1,277 @@
+// The Lifting page on a phone: one column, buttons big enough for a thumb.
+
+$good: #2e9e44;
+$bad: #c0392b;
+$dark: #232323;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 10px 40px;
+  background: #edeef0;
+  min-height: 100vh;
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 14px;
+  color: #555555;
+}
+
+.awake {
+  color: $good;
+}
+
+.sleepy {
+  color: #b7791f;
+}
+
+.lifter {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: $dark;
+  color: #ffffff;
+
+  .name {
+    font-size: 26px;
+    font-weight: bold;
+    line-height: 1.2;
+  }
+
+  .attempt {
+    font-size: 18px;
+    color: #d0d0d0;
+
+    strong {
+      color: #ffffff;
+    }
+  }
+}
+
+.decisions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+
+  button {
+    min-height: 84px;
+    border: 0;
+    border-radius: 10px;
+    font-size: 22px;
+    font-weight: bold;
+    color: #ffffff;
+    touch-action: manipulation;
+  }
+
+  button:disabled {
+    opacity: 0.4;
+  }
+}
+
+.goodLift {
+  background: $good;
+}
+
+.noLift {
+  background: $bad;
+}
+
+.smallActions,
+.toolButtons,
+.editorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  button {
+    flex: 1 1 0;
+    min-height: 44px;
+  }
+}
+
+.decline {
+  border: 0;
+  border-radius: 8px;
+  background: #ffc107;
+  color: #212529;
+  font-weight: bold;
+}
+
+.decline:disabled,
+.secondary:disabled {
+  opacity: 0.5;
+}
+
+.secondary {
+  border: 1px solid #adb5bd;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #212529;
+}
+
+.heading {
+  margin: 8px 0 0;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.hint {
+  margin: 0;
+  font-size: 14px;
+  color: #666666;
+}
+
+.order {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #ffffff;
+
+  li + li {
+    border-top: 1px solid #e3e3e3;
+  }
+}
+
+.currentRow {
+  background: #dbeafe;
+}
+
+.row {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  font-size: 17px;
+  text-align: left;
+}
+
+.rowName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.good {
+  color: $good;
+  font-weight: bold;
+}
+
+.bad {
+  color: $bad;
+  font-weight: bold;
+  text-decoration: line-through;
+}
+
+.declined {
+  color: #8a6d00;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 14px;
+  background: #f6f7f9;
+}
+
+.editorTitle {
+  font-size: 14px;
+  color: #555555;
+}
+
+.quickRow {
+  display: flex;
+  gap: 8px;
+}
+
+.quick {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  min-height: 52px;
+  padding: 4px;
+  border: 1px solid #adb5bd;
+  border-radius: 8px;
+  background: #ffffff;
+  font-weight: bold;
+
+  small {
+    font-weight: normal;
+    color: #555555;
+  }
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  button {
+    width: 56px;
+    height: 56px;
+    border: 0;
+    border-radius: 8px;
+    background: $dark;
+    color: #ffffff;
+    font-size: 30px;
+    line-height: 1;
+    touch-action: manipulation;
+  }
+
+  input {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 56px;
+    border: 1px solid #adb5bd;
+    border-radius: 8px;
+    // 16px or more keeps iPhones from zooming in on the field.
+    font-size: 24px;
+    text-align: center;
+  }
+}
+
+.unit {
+  color: #555555;
+}
+
+.save {
+  border: 0;
+  border-radius: 8px;
+  background: #0d6efd;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.table {
+  overflow-x: auto;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.link {
+  border: 0;
+  background: transparent;
+  color: #0d6efd;
+  text-decoration: underline;
+}

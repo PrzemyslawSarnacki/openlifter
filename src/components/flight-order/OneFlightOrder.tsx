@@ -200,7 +200,7 @@ class OneFlightOrder extends React.Component<Props> {
           />
         </Card.Header>
         <Card.Body>
-          <Table striped hover size="sm" style={{ margin: "0px" }}>
+          <Table responsive striped hover size="sm" style={{ margin: "0px" }}>
             <thead>
               <tr>{header}</tr>
             </thead>

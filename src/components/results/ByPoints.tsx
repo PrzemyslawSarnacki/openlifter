@@ -205,7 +205,7 @@ class ByPoints extends React.Component<Props> {
       <Card key={key} style={{ marginTop: "17px" }}>
         <Card.Header>{categoryString}</Card.Header>
         <Card.Body>
-          <Table striped hover size="sm">
+          <Table responsive striped hover size="sm">
             <thead>
               <tr>
                 <th>{getString("results.column-rank", language)}</th>

@@ -29,7 +29,7 @@ import { getWeightClassStr } from "../reducers/meetReducer";
 import { describeRecordAttempts, getRecordAttempts } from "./records";
 import { getAttemptKey } from "./referees";
 
-import { Entry, Lift, LiftStatus } from "../types/dataTypes";
+import { Entry, Judgment, Lift, LiftStatus } from "../types/dataTypes";
 import { GlobalState, MeetState } from "../types/stateTypes";
 
 export type OverlayAttempt = {
@@ -127,20 +127,23 @@ const getPlace = (state: GlobalState, entry: Entry): number | null => {
   return null;
 };
 
-// Everything the overlay shows, or null when no one is up.
-export const getOverlayInfo = (state: GlobalState): OverlayInfo | null => {
+// Everything the overlay shows, or null when no one is up. Given a decision
+// just made, it shows that attempt instead, with whoever is up as next.
+export const getOverlayInfo = (state: GlobalState, judged: Judgment | null = null): OverlayInfo | null => {
   const { lifting, meet, language } = state;
   const entriesInFlight = state.registration.entries.filter(
     (e) => e.day === lifting.day && e.platform === lifting.platform && e.flight === lifting.flight,
   );
   const order = getLiftingOrder(entriesInFlight, lifting);
-  const entry = entriesInFlight.find((e) => e.id === order.currentEntryId);
+  const focusId = judged !== null ? judged.entryId : order.currentEntryId;
+  const attemptOneIndexed = judged !== null ? judged.attemptOneIndexed : order.attemptOneIndexed;
+  const entry = state.registration.entries.find((e) => e.id === focusId);
   if (entry === undefined) return null;
 
-  const lift = lifting.lift;
+  const lift = judged !== null ? judged.lift : lifting.lift;
   const weights = entry[liftToAttemptFieldName(lift)];
   const statuses = entry[liftToStatusFieldName(lift)];
-  const attemptIndex = order.attemptOneIndexed - 1;
+  const attemptIndex = attemptOneIndexed - 1;
 
   // Three attempts, plus any declared 4th or 5th.
   const attempts: Array<OverlayAttempt> = [];
@@ -154,10 +157,13 @@ export const getOverlayInfo = (state: GlobalState): OverlayInfo | null => {
   }
 
   let next: OverlayInfo["next"] = null;
-  const nextEntry = entriesInFlight.find((e) => e.id === order.nextEntryId);
-  if (nextEntry !== undefined && order.nextAttemptOneIndexed !== null) {
-    const nextKg = nextEntry[liftToAttemptFieldName(lift)][order.nextAttemptOneIndexed - 1];
-    next = { name: nextEntry.name, weight: attemptText(state, lift, nextKg, true) };
+  // After a decision, whoever is up now comes next.
+  const nextId = judged !== null ? order.currentEntryId : order.nextEntryId;
+  const nextAttempt = judged !== null ? order.attemptOneIndexed : order.nextAttemptOneIndexed;
+  const nextEntry = entriesInFlight.find((e) => e.id === nextId);
+  if (nextEntry !== undefined && nextAttempt !== null) {
+    const nextKg = nextEntry[liftToAttemptFieldName(lifting.lift)][nextAttempt - 1];
+    next = { name: nextEntry.name, weight: attemptText(state, lifting.lift, nextKg, true) };
   }
 
   return {
@@ -165,14 +171,14 @@ export const getOverlayInfo = (state: GlobalState): OverlayInfo | null => {
     details: getDetails(state, entry),
     liftLine: getString("overlay.lift-attempt", language)
       .replace("{lift}", localizeLift(lift, language))
-      .replace("{attempt}", String(order.attemptOneIndexed)),
+      .replace("{attempt}", String(attemptOneIndexed)),
     weight: attemptText(state, lift, weights[attemptIndex], true),
     attempts,
     total: getRunningTotal(state, entry),
     place: getPlace(state, entry),
     next,
-    attemptKey: getAttemptKey(entry.id, lift, order.attemptOneIndexed),
-    record: describeRecordAttempts(meet, getRecordAttempts(meet, entry, lift, order.attemptOneIndexed), lift, language),
+    attemptKey: getAttemptKey(entry.id, lift, attemptOneIndexed),
+    record: describeRecordAttempts(meet, getRecordAttempts(meet, entry, lift, attemptOneIndexed), lift, language),
   };
 };
 
@@ -227,4 +233,45 @@ export const getUpcomingLifters = (state: GlobalState): Array<UpcomingLifter> =>
     result.push(upcoming(state, inTheHole, later.nextAttemptOneIndexed));
   }
   return result;
+};
+
+export type StandingRow = {
+  place: number | null; // Null for a guest, or someone without a total yet.
+  name: string;
+  total: string;
+  isCurrent: boolean;
+};
+
+export type Standings = {
+  title: string; // Like "M · 75 kg · MPDS · Open".
+  rows: Array<StandingRow>;
+};
+
+// How the category of the lifter on the platform stands so far, best first,
+// for the spectators' screen.
+// Given a decision just made, the standings are those of that lifter.
+export const getCurrentStandings = (state: GlobalState, judged: Judgment | null = null): Standings | null => {
+  const { lifting } = state;
+  const entriesInFlight = state.registration.entries.filter(
+    (e) => e.day === lifting.day && e.platform === lifting.platform && e.flight === lifting.flight,
+  );
+  const order = getLiftingOrder(entriesInFlight, lifting);
+  const focusId = judged !== null ? judged.entryId : order.currentEntryId;
+  const entry = state.registration.entries.find((e) => e.id === focusId);
+  if (entry === undefined || entry.events.length === 0) return null;
+  const event = entry.events[0];
+  const division = entry.divisions.length > 0 ? entry.divisions[0] : "";
+  for (const { category, orderedEntries } of getProjectedResults(state.registration.entries, state.meet)) {
+    if (category.event !== event || (division !== "" && category.division !== division)) continue;
+    if (!orderedEntries.some((e) => e.id === entry.id)) continue;
+    let place = 0;
+    const rows = orderedEntries.map((e) => {
+      const total = getRunningTotal(state, e);
+      const placed = !e.guest && total !== "";
+      if (placed) place++;
+      return { place: placed ? place : null, name: e.name, total, isCurrent: e.id === entry.id };
+    });
+    return { title: getDetails(state, entry), rows };
+  }
+  return null;
 };
